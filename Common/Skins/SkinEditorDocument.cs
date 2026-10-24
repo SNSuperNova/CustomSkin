@@ -31,7 +31,11 @@ namespace customskin.Common.Skins
 		Eraser,
 		Eyedropper,
 		RectangleMove,
-		RectangleCopy
+		RectangleCopy,
+		FloodFill,
+		Line,
+		Rectangle,
+		Ellipse
 	}
 
 	public readonly record struct SkinEditorColor(byte R, byte G, byte B, byte A)
@@ -83,6 +87,21 @@ namespace customskin.Common.Skins
 		int LegFrame,
 		int? ExplicitFrontArm = null,
 		int? ExplicitBackArm = null);
+
+	public enum SkinEditorSequenceImportStatus
+	{
+		Imported,
+		Unchanged,
+		SharedSlotConflict
+	}
+
+	public readonly record struct SkinEditorSequenceImportResult(
+		SkinEditorSequenceImportStatus Status,
+		int FrameCount,
+		int UniqueSlotCount,
+		int SharedSlot = -1,
+		int FirstFrameIndex = -1,
+		int ConflictingFrameIndex = -1);
 
 	/// <summary>
 	/// CPU-side, profile-specific editing model. It deliberately knows only the
@@ -215,6 +234,66 @@ namespace customskin.Common.Skins
 			return ReadColor(atlas, ((originY + y) * atlasWidth + originX + x) * 4);
 		}
 
+		/// <summary>Fills only the clicked four-connected region in the selected native cell.</summary>
+		public bool FloodFill(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender,
+			int x, int y, SkinEditorColor color)
+		{
+			if ((uint)x >= CellWidth || (uint)y >= CellHeight)
+				return false;
+			CommitStroke();
+			SkinEditorColor source = ReadTargetPixel(part, pose, gender, x, y);
+			if (SkinEditorDrawing.FillColorsMatch(source, color))
+				return false;
+
+			// Discover before writing so hidden RGB values in transparent pixels do not
+			// divide a visually continuous transparent region, and writes cannot affect
+			// the traversal or leak into neighboring atlas cells.
+			List<(int X, int Y)> pixels = new();
+			bool[] visited = new bool[CellWidth * CellHeight];
+			Queue<(int X, int Y)> queue = new();
+			queue.Enqueue((x, y));
+			visited[y * CellWidth + x] = true;
+			while (queue.Count > 0)
+			{
+				(int currentX, int currentY) = queue.Dequeue();
+				if (!SkinEditorDrawing.FillColorsMatch(ReadTargetPixel(part, pose, gender, currentX, currentY), source))
+					continue;
+				pixels.Add((currentX, currentY));
+				Visit(currentX - 1, currentY);
+				Visit(currentX + 1, currentY);
+				Visit(currentX, currentY - 1);
+				Visit(currentX, currentY + 1);
+			}
+			BeginStroke(part, pose, gender);
+			foreach ((int pixelX, int pixelY) in pixels)
+				ApplyPixel(pixelX, pixelY, color);
+			return CommitStroke();
+
+			void Visit(int nextX, int nextY)
+			{
+				if ((uint)nextX >= CellWidth || (uint)nextY >= CellHeight)
+					return;
+				int index = nextY * CellWidth + nextX;
+				if (visited[index]) return;
+				visited[index] = true;
+				queue.Enqueue((nextX, nextY));
+			}
+		}
+
+		/// <summary>Commits one clipped shape as one undo operation.</summary>
+		public bool ApplyShape(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender,
+			SkinEditorTool tool, int x0, int y0, int x1, int y1, SkinEditorColor color, bool filled)
+		{
+			IReadOnlyList<(int X, int Y)> pixels = SkinEditorDrawing.GetShapePixels(tool, x0, y0, x1, y1, filled);
+			CommitStroke();
+			if (!pixels.Any(pixel => ReadTargetPixel(part, pose, gender, pixel.X, pixel.Y) != color))
+				return false;
+			BeginStroke(part, pose, gender);
+			foreach ((int x, int y) in pixels)
+				ApplyPixel(x, y, color);
+			return CommitStroke();
+		}
+
 		public bool CopyPartToPose(SkinEditorPart part, SkinEditorPose sourcePose, SkinEditorPose targetPose, SkinEditorGender gender)
 		{
 			Target source = ResolveTarget(part, sourcePose, gender);
@@ -240,6 +319,60 @@ namespace customskin.Common.Skins
 					ApplyPixel(x, y, sourcePixels[y * CellWidth + x]);
 			}
 			return CommitStroke();
+		}
+
+		public SkinEditorSequenceImportResult ImportAnimationSequence(SkinEditorPart part,
+			IReadOnlyList<SkinEditorPose> poses, SkinEditorGender gender, SkinReferenceImage sequence)
+		{
+			ArgumentNullException.ThrowIfNull(poses);
+			ArgumentNullException.ThrowIfNull(sequence);
+			if (poses.Count == 0)
+				throw new ArgumentException("An animation sequence requires at least one pose.", nameof(poses));
+			int expectedWidth = checked(poses.Count * CellWidth);
+			if (sequence.Width != expectedWidth || sequence.Height != CellHeight)
+				throw new ArgumentException($"Animation sequence dimensions must be {expectedWidth}x{CellHeight}.", nameof(sequence));
+
+			Dictionary<Target, int> sourceFrameByTarget = new();
+			for (int frameIndex = 0; frameIndex < poses.Count; frameIndex++)
+			{
+				Target target = ResolveTarget(part, poses[frameIndex], gender);
+				if (sourceFrameByTarget.TryGetValue(target, out int firstFrameIndex))
+				{
+					if (!SequenceFramesEqual(sequence, firstFrameIndex, frameIndex))
+					{
+						return new SkinEditorSequenceImportResult(SkinEditorSequenceImportStatus.SharedSlotConflict,
+							poses.Count, sourceFrameByTarget.Count, target.Slot, firstFrameIndex, frameIndex);
+					}
+					continue;
+				}
+				sourceFrameByTarget.Add(target, frameIndex);
+			}
+
+			CommitStroke();
+			Target firstTarget = sourceFrameByTarget.Keys.First();
+			activeStroke = new StrokeBuilder(firstTarget.Atlas, firstTarget.Slot);
+			activeTargets = Array.Empty<Target>();
+			foreach ((Target target, int sourceFrameIndex) in sourceFrameByTarget)
+			{
+				SkinEditorPose pose = poses[sourceFrameIndex];
+				Target counterpart = ResolveTarget(part, pose,
+					gender == SkinEditorGender.Male ? SkinEditorGender.Female : SkinEditorGender.Male);
+				foreach (Target destination in (counterpart == target ? new[] { target } : new[] { target, counterpart }).Distinct())
+				{
+					if (destination.Atlas != firstTarget.Atlas)
+						throw new InvalidOperationException("A selected part cannot span multiple texture atlases.");
+					for (int y = 0; y < CellHeight; y++)
+					{
+						for (int x = 0; x < CellWidth; x++)
+							ApplyRawPixel(destination, x, y, ReadSequencePixel(sequence, sourceFrameIndex, x, y));
+					}
+				}
+			}
+
+			bool changed = CommitStroke();
+			return new SkinEditorSequenceImportResult(changed
+				? SkinEditorSequenceImportStatus.Imported
+				: SkinEditorSequenceImportStatus.Unchanged, poses.Count, sourceFrameByTarget.Count);
 		}
 
 		public bool ApplyReference(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender,
@@ -576,6 +709,26 @@ namespace customskin.Common.Skins
 					}
 				}
 			}
+		}
+
+		private static bool SequenceFramesEqual(SkinReferenceImage sequence, int firstFrameIndex, int secondFrameIndex)
+		{
+			for (int y = 0; y < CellHeight; y++)
+			{
+				for (int x = 0; x < CellWidth; x++)
+				{
+					if (ReadSequencePixel(sequence, firstFrameIndex, x, y) != ReadSequencePixel(sequence, secondFrameIndex, x, y))
+						return false;
+				}
+			}
+			return true;
+		}
+
+		private static SkinEditorColor ReadSequencePixel(SkinReferenceImage sequence, int frameIndex, int x, int y)
+		{
+			if (!sequence.TryReadCanvasPixel(frameIndex * CellWidth + x, y, 0, 0, mirror: false, out SkinEditorColor color))
+				throw new InvalidOperationException("Animation sequence pixel coordinates are outside the validated image.");
+			return color.A == 0 ? SkinEditorColor.Transparent : color;
 		}
 
 		private void ApplyChanges(Stroke stroke, bool useAfter)

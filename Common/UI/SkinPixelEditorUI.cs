@@ -1,3 +1,4 @@
+using customskin.Common.Players;
 using customskin.Common.Skins;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,6 +10,7 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
 using Terraria.GameInput;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.UI;
@@ -17,7 +19,7 @@ using Terraria.Utilities.FileBrowser;
 
 namespace customskin.Common.UI
 {
-	internal sealed class SkinPixelEditorUI : UIState
+internal sealed partial class SkinPixelEditorUI : UIState
 	{
 		private static readonly string[] AnimationStates =
 		{
@@ -29,32 +31,32 @@ namespace customskin.Common.UI
 		private SkinEditorPart activePart;
 		private SkinEditorCanvas canvas = null!;
 		private UIText slotText = null!;
-		private UIText affectedText = null!;
 		private UIText colorText = null!;
 		private UIText statusText = null!;
 		private SkinEditorTextInput projectNameInput = null!;
-		private UIElement partHost = null!;
 		private UIElement animationGroupHost = null!;
 		private UIElement frameHost = null!;
+		private UIElement canvasControlHost = null!;
 		private UIElement toolHost = null!;
 		private UIElement paletteHost = null!;
-		private UITextPanel<string> onlyPartButton = null!;
 		private UIText referenceText = null!;
 		private UITextPanel<string> referenceVisibleButton = null!;
 		private UITextPanel<string> referenceOverlayButton = null!;
 		private UITextPanel<string> referenceReplaceButton = null!;
 		private UITextPanel<string> copyPreviousButton = null!;
 		private UITextPanel<string> copyNextButton = null!;
-		private UITextPanel<string> confirmSelectionButton = null!;
-		private UITextPanel<string> cancelSelectionButton = null!;
 		private SkinReferenceImage? referenceImage;
 		private readonly List<SkinEditorColor> recentColors = new();
 		private readonly List<SkinEditorColor> commonColors = new();
-		private bool playing;
-		private int playbackTicks;
 		private bool pendingDiscard;
 		private int referenceMoveRepeatTicks;
 		private KeyboardState previousKeys;
+		private bool ownsSinglePlayerPause;
+		private bool pauseStateBeforeEditor;
+		private readonly string editorPreviewKey = $"editor-{Guid.NewGuid():N}";
+		private Player? actionPreviewPlayer;
+		private SkinPlayer? actionPreviewSkinPlayer;
+		private long actionPreviewRevision = -1;
 
 		private SkinCreatorSystem Creator => ModContent.GetInstance<SkinCreatorSystem>();
 		private SkinEditorPose Pose => SkinEditorDocument.Poses[settings.PoseIndex];
@@ -69,232 +71,119 @@ namespace customskin.Common.UI
 			settings.Gender = SkinEditorGender.Male;
 			activePart = Enum.IsDefined(settings.Part) ? settings.Part : SkinEditorPart.Head;
 			settings.Part = activePart;
+			// Start every editor visit focused on the part being edited. The user can
+			// still toggle the complete composite preview from the toolbar.
+			settings.OnlySelectedPart = true;
 			// Keep the common palette stable for this editing session. Reference-image
 			// overlay/replacement can alter thousands of pixels and must not displace
 			// the author's existing colors merely because the atlas changed.
 			commonColors.AddRange(document.ExtractPalette(10).Where(color => color.A > 0));
 		}
 
-		public override void OnInitialize()
-		{
-			UIPanel panel = new()
-			{
-				HAlign = 0.5f,
-				VAlign = 0.5f,
-				Width = new StyleDimension(-24f, 0.98f),
-				Height = new StyleDimension(-18f, 0.98f),
-				BackgroundColor = new Color(29, 39, 76, 248)
-			};
-			Append(panel);
-
-			UIElement titleBar = new()
-			{
-				HAlign = 0.5f,
-				Top = new StyleDimension(3f, 0f),
-				Width = new StyleDimension(620f, 0f),
-				Height = new StyleDimension(36f, 0f)
-			};
-			panel.Append(titleBar);
-			UIText title = new(Language.GetTextValue("Mods.customskin.UI.PixelEditorHeading"), 0.9f)
-			{
-				Left = new StyleDimension(0f, 0f),
-				VAlign = 0.5f
-			};
-			titleBar.Append(title);
-			projectNameInput = new SkinEditorTextInput(Language.GetTextValue("Mods.customskin.UI.EditorProjectNameHint"), 80)
-			{
-				Left = new StyleDimension(238f, 0f),
-				Width = new StyleDimension(-238f, 1f),
-				Height = new StyleDimension(32f, 0f),
-				VAlign = 0.5f
-			};
-			projectNameInput.SetText(project.DisplayName);
-			projectNameInput.Submitted += RenameProject;
-			projectNameInput.Cancelled += () => projectNameInput.SetText(project.DisplayName);
-			titleBar.Append(projectNameInput);
-
-			canvas = new SkinEditorCanvas(document, settings, () => activePart, () => Pose, () => referenceImage,
-				() => settings.GetReferenceFrame(settings.PoseIndex), OnCanvasChanged, PickColor, OnSelectionStateChanged)
-			{
-				Left = new StyleDimension(18f, 0f),
-				Top = new StyleDimension(48f, 0f),
-				Width = new StyleDimension(-18f, 0.48f),
-				Height = new StyleDimension(-166f, 1f)
-			};
-			panel.Append(canvas);
-
-			UIElement controlsViewport = new()
-			{
-				Left = new StyleDimension(12f, 0.49f),
-				Top = new StyleDimension(48f, 0f),
-				Width = new StyleDimension(-30f, 0.51f),
-				Height = new StyleDimension(-166f, 1f),
-				OverflowHidden = true
-			};
-			panel.Append(controlsViewport);
-
-			UIList controlsList = new()
-			{
-				Width = new StyleDimension(-22f, 1f),
-				Height = new StyleDimension(0f, 1f),
-				ListPadding = 0f
-			};
-			controlsViewport.Append(controlsList);
-			UIScrollbar controlsScrollbar = new()
-			{
-				HAlign = 1f,
-				Width = new StyleDimension(18f, 0f),
-				Height = new StyleDimension(0f, 1f)
-			};
-			controlsViewport.Append(controlsScrollbar);
-			controlsList.SetScrollbar(controlsScrollbar);
-
-			UIElement controls = new()
-			{
-				Width = new StyleDimension(0f, 1f),
-				Height = new StyleDimension(616f, 0f)
-			};
-			controlsList.Add(controls);
-
-			animationGroupHost = new UIElement { Width = new StyleDimension(0f, 1f), Height = new StyleDimension(34f, 0f) };
-			controls.Append(animationGroupHost);
-			BuildAnimationGroupButtons();
-
-			frameHost = new UIElement { Top = new StyleDimension(38f, 0f), Width = new StyleDimension(0f, 1f), Height = new StyleDimension(70f, 0f) };
-			controls.Append(frameHost);
-			BuildFrameButtons();
-
-			UITextPanel<string> play = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorPlayPause"), 0f, 0.19f, 76f);
-			play.OnLeftClick += (_, _) =>
-			{
-				if (canvas.HasFloatingSelection)
-				{
-					SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
-					return;
-				}
-				document.CommitStroke();
-				playing = !playing;
-				playbackTicks = 0;
-				BuildFrameButtons();
-				RefreshLabels();
-			};
-			controls.Append(play);
-			UITextPanel<string> mirror = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorMirror"), 0.20f, 0.19f, 76f);
-			mirror.OnLeftClick += (_, _) => { EndStroke(); settings.MirrorPreview = !settings.MirrorPreview; RefreshLabels(); };
-			controls.Append(mirror);
-			onlyPartButton = StyledPercentButton(Language.GetTextValue("Mods.customskin.UI.EditorOnlyPart"), 0.40f, 0.19f, 76f, settings.OnlySelectedPart);
-			onlyPartButton.OnLeftClick += (_, _) =>
-			{
-				EndStroke();
-				settings.OnlySelectedPart = !settings.OnlySelectedPart;
-				ApplySelectedButtonStyle(onlyPartButton, settings.OnlySelectedPart);
-			};
-			controls.Append(onlyPartButton);
-			slotText = Label(0f, 116f, 0.66f);
-			controls.Append(slotText);
-			affectedText = Label(0f, 140f, 0.66f, 24f);
-			controls.Append(affectedText);
-
-			partHost = new UIElement { Top = new StyleDimension(168f, 0f), Width = new StyleDimension(0f, 1f), Height = new StyleDimension(32f, 0f) };
-			controls.Append(partHost);
-			BuildPartButtons();
-
-			toolHost = new UIElement { Top = new StyleDimension(204f, 0f), Width = new StyleDimension(0f, 1f), Height = new StyleDimension(34f, 0f) };
-			controls.Append(toolHost);
-			BuildToolButtons();
-
-			paletteHost = new UIElement { Top = new StyleDimension(244f, 0f), Width = new StyleDimension(0f, 1f), Height = new StyleDimension(34f, 0f) };
-			controls.Append(paletteHost);
-			BuildPaletteButtons();
-
-			colorText = Label(0f, 284f, 0.7f);
-			controls.Append(colorText);
-			SkinEditorColorPalette colorPalette = new(() => settings.Color, SetColor)
-			{
-				Top = new StyleDimension(310f, 0f),
-				Width = new StyleDimension(0f, 1f),
-				Height = new StyleDimension(58f, 0f)
-			};
-			controls.Append(colorPalette);
-
-			SkinEditorFreeColorPicker freeColorPicker = new(() => settings.Color, SetColor)
-			{
-				Top = new StyleDimension(374f, 0f),
-				Width = new StyleDimension(0f, 1f),
-				Height = new StyleDimension(82f, 0f)
-			};
-			controls.Append(freeColorPicker);
-
-			referenceText = Label(0f, 464f, 0.66f);
-			controls.Append(referenceText);
-			BuildReferenceControls(controls, 496f);
-
-			UIText operationHint = new(Language.GetTextValue("Mods.customskin.UI.EditorOperationHint"), 0.72f)
-			{
-				Left = new StyleDimension(18f, 0f),
-				Top = new StyleDimension(-116f, 1f),
-				Width = new StyleDimension(-36f, 1f),
-				Height = new StyleDimension(38f, 0f),
-				IsWrapped = true,
-				TextOriginX = 0.5f
-			};
-			panel.Append(operationHint);
-
-			float bottom = -72f;
-			UITextPanel<string> save = PercentBottomButton(panel, Language.GetTextValue("Mods.customskin.UI.EditorSave"), 0.02f, 0.16f, bottom);
-			save.OnLeftClick += (_, _) => Save(apply: false);
-			UITextPanel<string> saveUse = PercentBottomButton(panel, Language.GetTextValue("Mods.customskin.UI.EditorSaveUse"), 0.19f, 0.20f, bottom);
-			saveUse.OnLeftClick += (_, _) => Save(apply: true);
-			UITextPanel<string> export = PercentBottomButton(panel, Language.GetTextValue("Mods.customskin.UI.ExportPackage"), 0.40f, 0.18f, bottom);
-			export.OnLeftClick += (_, _) => Export();
-			UITextPanel<string> reload = PercentBottomButton(panel, Language.GetTextValue("Mods.customskin.UI.EditorReload"), 0.59f, 0.17f, bottom);
-			reload.OnLeftClick += (_, _) => Reload();
-			UITextPanel<string> back = PercentBottomButton(panel, Language.GetTextValue("UI.Back"), 0.77f, 0.15f, bottom);
-			back.OnLeftClick += (_, _) => Back();
-
-			statusText = new UIText(string.Empty, 0.65f)
-			{
-				Left = new StyleDimension(18f, 0f),
-				Top = new StyleDimension(-30f, 1f),
-				Width = new StyleDimension(-36f, 1f),
-				IsWrapped = true,
-				TextOriginX = 0f
-			};
-			panel.Append(statusText);
-			ReloadReference(showStatus: false);
-			RefreshLabels();
-		}
+		public override void OnInitialize() => InitializeWorkspace();
 
 		public override void OnActivate()
 		{
 			previousKeys = Main.keyState;
+			if (!Main.gameMenu && Main.netMode == NetmodeID.SinglePlayer)
+			{
+				pauseStateBeforeEditor = Main.gamePaused;
+				ownsSinglePlayerPause = true;
+				Main.gamePaused = true;
+			}
 		}
 
 		public override void OnDeactivate()
 		{
 			EndStroke();
+			RestoreSinglePlayerPause();
+			ModContent.GetInstance<SkinTextureSystem>().ClearEditorPreview();
 			try { Creator.WriteEditorSettings(project, settings); }
 			catch (Exception exception) when (exception is not OutOfMemoryException) { ModContent.GetInstance<CustomSkinMod>().Logger.Warn($"Could not save editor state: {exception.Message}"); }
 		}
 
 		public override void Update(GameTime gameTime)
 		{
+			if (ownsSinglePlayerPause)
+			{
+				if (!Main.gameMenu && Main.netMode == NetmodeID.SinglePlayer)
+					Main.gamePaused = true;
+				else
+					RestoreSinglePlayerPause();
+			}
+			LayoutWorkspace();
 			base.Update(gameTime);
 			Main.LocalPlayer.mouseInterface = true;
 			HandleShortcuts();
-			if (playing)
+			UpdateActionPreview();
+		}
+
+		internal bool BlockInventoryClose()
+		{
+			if (projectNameInput.Focused)
+				return true;
+			if (canvas.HasShapePreview) { canvas.CancelShape(); return true; }
+			if (canvas.HasFloatingSelection)
 			{
-				playbackTicks++;
-				if (playbackTicks >= 6)
-				{
-					playbackTicks = 0;
-					IReadOnlyList<(int GlobalIndex, SkinEditorPose Pose)> frames = GetGroupFrames(Pose.State);
-					int current = frames.ToList().FindIndex(frame => frame.GlobalIndex == settings.PoseIndex);
-					settings.PoseIndex = frames[(current + 1) % frames.Count].GlobalIndex;
-					BuildFrameButtons();
-					RefreshLabels();
-				}
+				CancelFloatingSelection();
+				return true;
 			}
+			EndStroke();
+			if (!document.IsDirty)
+				return false;
+			pendingDiscard = false;
+			SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorUnsavedCloseBlocked"), Color.OrangeRed);
+			return true;
+		}
+
+		private void BuildActionPreview(UIElement panel)
+		{
+			floatingPreview = new SkinEditorFloatingPreview(settings, () =>
+			{
+				var bounds = canvas.GetDimensions(); var parent = panel.GetInnerDimensions();
+				return new Rectangle((int)(bounds.X - parent.X), (int)(bounds.Y - parent.Y), (int)bounds.Width, (int)bounds.Height);
+			});
+			panel.Append(floatingPreview);
+			RefreshActionPreviewTexture();
+			actionPreviewPlayer = Main.LocalPlayer.SerializedClone();
+			actionPreviewPlayer.dead = false; actionPreviewPlayer.active = true; actionPreviewPlayer.direction = 1;
+			actionPreviewPlayer.inventory[0].SetDefaults(ItemID.CopperBroadsword); actionPreviewPlayer.selectedItem = 0;
+			Main.instance.LoadItem(ItemID.CopperBroadsword);
+			actionPreviewSkinPlayer = actionPreviewPlayer.GetModPlayer<SkinPlayer>();
+			actionPreviewSkinPlayer.IsManagerPreview = true; actionPreviewSkinPlayer.IsEditorActionPreview = true;
+			actionPreviewSkinPlayer.EditorPreviewKey = editorPreviewKey; actionPreviewSkinPlayer.EditorPreviewState = Pose.State;
+			floatingPreview.SetPlayer(actionPreviewPlayer);
+		}
+
+		private void UpdateActionPreview()
+		{
+			RefreshActionPreviewTexture();
+			if (actionPreviewPlayer == null || actionPreviewSkinPlayer == null)
+				return;
+			actionPreviewSkinPlayer.EditorPreviewState = Pose.State;
+			Item weapon = actionPreviewPlayer.inventory[actionPreviewPlayer.selectedItem];
+			actionPreviewPlayer.itemAnimationMax = Math.Max(1, weapon.useAnimation);
+			actionPreviewPlayer.itemTimeMax = Math.Max(1, weapon.useTime);
+			bool showWeapon = SkinPlayer.ShowsEditorPreviewWeapon(Pose.State);
+			actionPreviewPlayer.itemAnimation = showWeapon ? Math.Max(1, actionPreviewPlayer.itemAnimationMax / 2) : 0;
+			actionPreviewPlayer.itemTime = showWeapon ? Math.Max(1, actionPreviewPlayer.itemTimeMax / 2) : 0;
+			actionPreviewPlayer.itemLocation = actionPreviewPlayer.Center;
+		}
+
+		private void RefreshActionPreviewTexture()
+		{
+			if (actionPreviewRevision == document.ContentRevision)
+				return;
+			ModContent.GetInstance<SkinTextureSystem>().SetEditorPreview(editorPreviewKey,
+				document.CopyHeadRgba(), document.CopyBodyRgba(), document.CopyLegsRgba());
+			actionPreviewRevision = document.ContentRevision;
+		}
+
+		private void RestoreSinglePlayerPause()
+		{
+			if (!ownsSinglePlayerPause) return;
+			Main.gamePaused = pauseStateBeforeEditor;
+			ownsSinglePlayerPause = false;
 		}
 
 		private void HandleShortcuts()
@@ -306,6 +195,7 @@ namespace customskin.Common.UI
 				previousKeys = keys;
 				return;
 			}
+			if (canvas.HasShapePreview && Pressed(keys, Keys.Escape)) { canvas.CancelShape(); previousKeys = keys; return; }
 			bool control = keys.IsKeyDown(Keys.LeftControl) || keys.IsKeyDown(Keys.RightControl);
 			bool shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
 			if (canvas.HasFloatingSelection)
@@ -371,12 +261,12 @@ namespace customskin.Common.UI
 
 		private void BuildAnimationGroupButtons()
 		{
-			animationGroupHost.RemoveAllChildren();
+			if (animationGroupHost.Children.Any()) return;
 			for (int index = 0; index < AnimationStates.Length; index++)
 			{
 				string state = AnimationStates[index];
-				UITextPanel<string> button = StyledPercentButton(PoseStateName(state), index / (float)AnimationStates.Length,
-					1f / AnimationStates.Length, 0f, string.Equals(Pose.State, state, StringComparison.Ordinal));
+				SkinEditorAnimationButton button = new(state, () => Pose.State == state)
+				{ Top = new StyleDimension(index * 67, 0), Width = new StyleDimension(0, 1), Height = new StyleDimension(61, 0) };
 				button.OnLeftClick += (_, _) => SelectAnimationGroup(state);
 				animationGroupHost.Append(button);
 			}
@@ -386,26 +276,19 @@ namespace customskin.Common.UI
 		private void BuildFrameButtons()
 		{
 			frameHost.RemoveAllChildren();
-			IReadOnlyList<(int GlobalIndex, SkinEditorPose Pose)> frames = GetGroupFrames(Pose.State);
-			float width = frames.Count > 10 ? 0.075f : Math.Min(0.12f, 0.72f / frames.Count);
+			var frames = GetGroupFrames(Pose.State);
 			for (int index = 0; index < frames.Count; index++)
 			{
-				(int globalIndex, _) = frames[index];
-				UITextPanel<string> button = StyledPercentButton(FrameButtonName(frames[index].Pose, index), index * width, width, 0f,
-					globalIndex == settings.PoseIndex);
+				(int globalIndex, SkinEditorPose framePose) = frames[index];
+				var button = StyledPercentButton((index + 1).ToString(), 0, 1, index * 30, globalIndex == settings.PoseIndex);
+				button.Height.Set(27, 0);
 				button.OnLeftClick += (_, _) => SelectFrame(globalIndex);
+				button.OnUpdate += _ => { if (button.IsMouseHovering) UICommon.TooltipMouseText(PoseName(framePose)); };
 				frameHost.Append(button);
 			}
-
 			int current = frames.ToList().FindIndex(frame => frame.GlobalIndex == settings.PoseIndex);
-			copyPreviousButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorCopyPrevious"), 0.60f, 0.19f, 38f);
-			copyPreviousButton.OnLeftClick += (_, _) => CopyToAdjacentFrame(-1);
-			ApplyReferenceActionStyle(copyPreviousButton, !playing && current > 0);
-			frameHost.Append(copyPreviousButton);
-			copyNextButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorCopyNext"), 0.80f, 0.19f, 38f);
-			copyNextButton.OnLeftClick += (_, _) => CopyToAdjacentFrame(1);
-			ApplyReferenceActionStyle(copyNextButton, !playing && current >= 0 && current < frames.Count - 1);
-			frameHost.Append(copyNextButton);
+			ApplyReferenceActionStyle(copyPreviousButton, current > 0);
+			ApplyReferenceActionStyle(copyNextButton, current < frames.Count - 1);
 			frameHost.Recalculate();
 		}
 
@@ -414,7 +297,7 @@ namespace customskin.Common.UI
 			if (string.Equals(Pose.State, state, StringComparison.Ordinal))
 				return;
 			EndStroke();
-			playing = false;
+			canvas.CancelShape();
 			settings.PoseIndex = GetGroupFrames(state)[0].GlobalIndex;
 			pendingDiscard = false;
 			BuildAnimationGroupButtons();
@@ -426,8 +309,8 @@ namespace customskin.Common.UI
 		{
 			if (globalIndex == settings.PoseIndex)
 				return;
+			canvas.CancelShape();
 			EndStroke();
-			playing = false;
 			settings.PoseIndex = globalIndex;
 			pendingDiscard = false;
 			BuildFrameButtons();
@@ -442,7 +325,6 @@ namespace customskin.Common.UI
 				return;
 			}
 			EndStroke();
-			playing = false;
 			IReadOnlyList<(int GlobalIndex, SkinEditorPose Pose)> frames = GetGroupFrames(Pose.State);
 			int current = frames.ToList().FindIndex(frame => frame.GlobalIndex == settings.PoseIndex);
 			int targetIndex = current + delta;
@@ -471,28 +353,66 @@ namespace customskin.Common.UI
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorCopyUnchanged", PartName(activePart), PoseName(target)), Color.Silver);
 		}
 
-		private void BuildPartButtons()
+		private void ImportAnimationSequence()
 		{
-			partHost.RemoveAllChildren();
-			SkinEditorPart[] parts = Enum.GetValues<SkinEditorPart>();
-			float width = 1f / parts.Length;
-			for (int index = 0; index < parts.Length; index++)
+			if (canvas.HasFloatingSelection)
 			{
-				SkinEditorPart part = parts[index];
-				bool selected = part == activePart;
-				UITextPanel<string> button = new(PartName(part), 0.66f)
-				{
-					Left = new StyleDimension(0f, index * width),
-					Width = new StyleDimension(-3f, width),
-					Height = new StyleDimension(28f, 0f),
-					TextColor = Color.White
-				};
-				ApplySelectedButtonStyle(button, selected);
-				button.OnLeftClick += (_, _) => SelectPart(part);
-				partHost.Append(button);
+				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
+				return;
 			}
-			partHost.Recalculate();
+
+			EndStroke();
+			string state = Pose.State;
+			SkinEditorPart part = activePart;
+			SkinEditorGender gender = settings.Gender;
+			IReadOnlyList<(int GlobalIndex, SkinEditorPose Pose)> frames = GetGroupFrames(state);
+			int expectedWidth = checked(frames.Count * SkinEditorDocument.CellWidth);
+			int expectedHeight = SkinEditorDocument.CellHeight;
+			try
+			{
+				string title = Language.GetTextValue("Mods.customskin.UI.EditorSequenceDialogTitle",
+					PoseStateName(state), PartName(part), expectedWidth, expectedHeight);
+				string selected = FileBrowser.OpenFilePanel(title, "png");
+				if (string.IsNullOrWhiteSpace(selected))
+					return;
+
+				SkinReferenceImage sequence = Creator.LoadAnimationSequenceImage(selected);
+				if (sequence.Width != expectedWidth || sequence.Height != expectedHeight)
+				{
+					SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSequenceDimensions",
+						expectedWidth, expectedHeight, sequence.Width, sequence.Height), Color.OrangeRed);
+					return;
+				}
+
+				SkinEditorSequenceImportResult result = document.ImportAnimationSequence(part,
+					frames.Select(frame => frame.Pose).ToArray(), gender, sequence);
+				pendingDiscard = false;
+				BuildPaletteButtons();
+				RefreshLabels();
+				switch (result.Status)
+				{
+					case SkinEditorSequenceImportStatus.Imported:
+						SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSequenceImported",
+							PoseStateName(state), PartName(part), result.FrameCount, result.UniqueSlotCount), Color.LightGreen);
+						break;
+					case SkinEditorSequenceImportStatus.Unchanged:
+						SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSequenceUnchanged",
+							PoseStateName(state), PartName(part)), Color.Silver);
+						break;
+					case SkinEditorSequenceImportStatus.SharedSlotConflict:
+						SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSequenceSharedSlotConflict",
+							PartName(part), PoseStateName(state), result.FirstFrameIndex + 1,
+							result.ConflictingFrameIndex + 1, result.SharedSlot), Color.OrangeRed);
+						break;
+				}
+			}
+			catch (Exception exception) when (exception is not OutOfMemoryException)
+			{
+				SetFailure(exception is SkinPackageException package ? package.ErrorCode : "sequence.import", exception.Message);
+			}
 		}
+
+		private void BuildPartButtons() => floatingParts?.SyncLayout();
 
 		private void SelectPart(SkinEditorPart part)
 		{
@@ -504,42 +424,76 @@ namespace customskin.Common.UI
 			EndStroke();
 			activePart = part;
 			settings.Part = part;
-			playing = false;
 			BuildFrameButtons();
 			BuildPartButtons();
 			RefreshLabels();
 		}
 
+		private void BuildCanvasControlButtons()
+		{
+			canvasControlHost.RemoveAllChildren();
+			(string Icon, string Hint, Func<bool> Selected, Func<bool>? Enabled, Action Click)[] controls =
+			{
+				("mirror", WorkspaceText("MirrorCanvas"), () => settings.MirrorPreview, null, () => { EndStroke(); canvas.CancelShape(); settings.MirrorPreview = !settings.MirrorPreview; }),
+				("isolate", WorkspaceText("OnlySelectedPart"), () => settings.OnlySelectedPart, null, () => settings.OnlySelectedPart = !settings.OnlySelectedPart),
+				("highlight", UiText("EditorHighlightPart"), () => settings.HighlightSelectedPart, null, () => settings.HighlightSelectedPart = !settings.HighlightSelectedPart),
+				("grid", UiText("EditorGrid"), () => settings.ShowGrid, null, () => settings.ShowGrid = !settings.ShowGrid),
+				("background", WorkspaceText("Checkerboard"), () => settings.ShowBackground, null, () => settings.ShowBackground = !settings.ShowBackground),
+				("fit", WorkspaceText("FitCanvas"), () => false, null, () => canvas.FitToViewport()),
+				("check", WorkspaceText("SelectionConfirm"), () => canvas.HasFloatingSelection, () => canvas.HasFloatingSelection, CommitFloatingSelection),
+				("cancel", WorkspaceText("SelectionCancel"), () => false, () => canvas.HasFloatingSelection, CancelFloatingSelection)
+			};
+			// Keep selection actions on the canvas itself, with stable positions even
+			// before a selection is made. Percentage cells cannot collide on resize.
+			for (int index = 0; index < controls.Length; index++)
+			{
+				var control = controls[index];
+				SkinEditorIconButton button = new(control.Icon, () => control.Hint, control.Selected, control.Enabled)
+				{ Left = new StyleDimension(0, index / (float)controls.Length), Width = new StyleDimension(-4, 1f / controls.Length), Height = new StyleDimension(34, 0) };
+				button.OnLeftClick += (_, _) =>
+				{
+					if (control.Enabled != null && !control.Enabled()) return;
+					control.Click(); RefreshLabels();
+				};
+				canvasControlHost.Append(button);
+			}
+			canvasControlHost.Recalculate();
+		}
+
 		private void BuildToolButtons()
 		{
 			toolHost.RemoveAllChildren();
-			SkinEditorTool[] tools = Enum.GetValues<SkinEditorTool>();
+			(SkinEditorTool Tool, string Icon)[] tools =
+			{
+				(SkinEditorTool.Pencil, "pencil"), (SkinEditorTool.Eraser, "eraser"), (SkinEditorTool.Eyedropper, "eyedropper"),
+				(SkinEditorTool.FloodFill, "fill"), (SkinEditorTool.Line, "line"), (SkinEditorTool.Rectangle, "rectangle"),
+				(SkinEditorTool.Ellipse, "ellipse"), (SkinEditorTool.RectangleMove, "select-move"), (SkinEditorTool.RectangleCopy, "select-copy")
+			};
+			float y = 0;
 			for (int index = 0; index < tools.Length; index++)
 			{
-				SkinEditorTool tool = tools[index];
-				SkinEditorToolIconButton button = new(tool, () => settings.Tool == tool, ToolName(tool))
+				if (index is 4 or 7)
 				{
-					Left = new StyleDimension(0f, index * 0.052f),
-					Width = new StyleDimension(-3f, 0.048f),
-					Height = new StyleDimension(32f, 0f)
-				};
-				button.OnLeftClick += (_, _) => SelectTool(tool);
-				toolHost.Append(button);
+					toolHost.Append(new SkinEditorSeparator { Top = new StyleDimension(y + 3, 0), Width = new StyleDimension(36, 0), Height = new StyleDimension(1, 0) });
+					y += 10;
+				}
+				var tool = tools[index];
+				var button = MakeIcon(tool.Icon, ToolName(tool.Tool), 0, y, () => settings.Tool == tool.Tool);
+				button.OnLeftClick += (_, _) => SelectTool(tool.Tool); toolHost.Append(button); y += 38;
 			}
-
-			UITextPanel<string> grid = StyledPercentButton(Language.GetTextValue("Mods.customskin.UI.EditorGrid"), 0.27f, 0.18f, 0f, settings.ShowGrid);
-			grid.OnLeftClick += (_, _) => { settings.ShowGrid = !settings.ShowGrid; BuildToolButtons(); RefreshLabels(); };
-			toolHost.Append(grid);
-			UITextPanel<string> background = StyledPercentButton(Language.GetTextValue("Mods.customskin.UI.EditorHideBackground"), 0.46f, 0.21f, 0f, !settings.ShowBackground);
-			background.OnLeftClick += (_, _) => { settings.ShowBackground = !settings.ShowBackground; BuildToolButtons(); RefreshLabels(); };
-			toolHost.Append(background);
-			confirmSelectionButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorSelectionConfirm"), 0.68f, 0.15f, 0f);
-			confirmSelectionButton.OnLeftClick += (_, _) => CommitFloatingSelection();
-			toolHost.Append(confirmSelectionButton);
-			cancelSelectionButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorSelectionCancel"), 0.84f, 0.15f, 0f);
-			cancelSelectionButton.OnLeftClick += (_, _) => CancelFloatingSelection();
-			toolHost.Append(cancelSelectionButton);
-			toolHost.Recalculate();
+			toolHost.Append(new SkinEditorSeparator { Top = new StyleDimension(y + 5, 0), Width = new StyleDimension(36, 0), Height = new StyleDimension(1, 0) });
+			y += 14;
+			(string Icon, string Hint, Action Run)[] actions =
+			{
+				("save", WorkspaceText("SaveProject"), () => Save(false)), ("save-apply", UiText("EditorSaveUse"), () => Save(true)),
+				("export", UiText("ExportPackage"), Export), ("reload", WorkspaceText("ReloadProject"), Reload), ("exit", WorkspaceText("BackToCreator"), Back)
+			};
+			foreach (var action in actions)
+			{
+				var button = MakeIcon(action.Icon, action.Hint, 0, y, () => action.Icon == "save-apply");
+				button.OnLeftClick += (_, _) => action.Run(); toolHost.Append(button); y += 38;
+			}
+			toolHost.Height.Set(y, 0); toolHost.Recalculate(); RefreshWorkspaceOptions();
 		}
 
 		private void SelectTool(SkinEditorTool tool)
@@ -550,7 +504,7 @@ namespace customskin.Common.UI
 				return;
 			}
 			EndStroke();
-			playing = false;
+			canvas.CancelShape();
 			settings.Tool = tool;
 			BuildToolButtons();
 			RefreshLabels();
@@ -559,74 +513,30 @@ namespace customskin.Common.UI
 		private void BuildPaletteButtons()
 		{
 			paletteHost.RemoveAllChildren();
-			IReadOnlyList<SkinEditorColor> palette = recentColors
-				.Concat(commonColors)
-				.Where(color => color.A > 0)
-				.Distinct()
-				.Take(10)
-				.ToArray();
-			for (int index = 0; index < palette.Count; index++)
+			var palette = recentColors.Concat(commonColors).Where(color => color.A > 0).Distinct().Take(10).ToArray();
+			for (int index = 0; index < palette.Length; index++)
 			{
 				SkinEditorColor color = palette[index];
-				UITextPanel<string> button = PercentButton("■", index * 0.095f, 0.085f, 0f);
-				button.TextColor = ToColor(color);
-				button.OnLeftClick += (_, _) => SetColor(color);
-				paletteHost.Append(button);
+				var button = PercentButton("■", index % 5 * 0.2f, 0.2f, index / 5 * 34);
+				button.TextColor = ToColor(color); button.OnLeftClick += (_, _) => SetColor(color); paletteHost.Append(button);
 			}
 		}
 
-		private void BuildColorButtons(UIElement controls, float top)
-		{
-			(string channel, int delta)[] changes = { ("R", -16), ("R", 16), ("G", -16), ("G", 16), ("B", -16), ("B", 16), ("A", -32), ("A", 32) };
-			for (int index = 0; index < changes.Length; index++)
-			{
-				(string channel, int delta) = changes[index];
-				UITextPanel<string> button = PercentButton(channel + (delta < 0 ? "−" : "+"), index * 0.12f, 0.11f, top);
-				button.OnLeftClick += (_, _) => AdjustColor(channel, delta);
-				controls.Append(button);
-			}
-		}
 
 		private void BuildReferenceControls(UIElement controls, float top)
 		{
-			UITextPanel<string> import = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceImport"), 0f, 0.22f, top);
-			import.OnLeftClick += (_, _) => ImportReference();
-			controls.Append(import);
-			UITextPanel<string> reload = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceReload"), 0.23f, 0.18f, top);
-			reload.OnLeftClick += (_, _) => ReloadReference(showStatus: true);
-			controls.Append(reload);
-			referenceVisibleButton = StyledPercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceVisible"), 0.42f, 0.18f, top,
-				referenceImage != null && settings.ReferenceVisible);
-			referenceVisibleButton.OnLeftClick += (_, _) =>
+			UITextPanel<string> Add(string text, Action action, float row)
 			{
-				if (referenceImage == null) return;
-				settings.ReferenceVisible = !settings.ReferenceVisible;
-				RefreshLabels();
-			};
-			controls.Append(referenceVisibleButton);
-			UITextPanel<string> opacityDown = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceOpacityDown"), 0.61f, 0.18f, top);
-			opacityDown.OnLeftClick += (_, _) => ChangeReferenceOpacity(-16);
-			controls.Append(opacityDown);
-			UITextPanel<string> opacityUp = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceOpacityUp"), 0.80f, 0.18f, top);
-			opacityUp.OnLeftClick += (_, _) => ChangeReferenceOpacity(16);
-			controls.Append(opacityUp);
-
-			UITextPanel<string> mirror = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceMirror"), 0f, 0.25f, top + 38f);
-			mirror.OnLeftClick += (_, _) => ToggleReferenceMirror();
-			controls.Append(mirror);
-			UITextPanel<string> reset = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceReset"), 0.26f, 0.25f, top + 38f);
-			reset.OnLeftClick += (_, _) => ResetReferencePosition();
-			controls.Append(reset);
-			UITextPanel<string> folder = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceFolder"), 0.52f, 0.47f, top + 38f);
-			folder.OnLeftClick += (_, _) => OpenReferenceFolder();
-			controls.Append(folder);
-
-			referenceOverlayButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceOverlay"), 0f, 0.48f, top + 74f);
-			referenceOverlayButton.OnLeftClick += (_, _) => ApplyReference(replace: false);
-			controls.Append(referenceOverlayButton);
-			referenceReplaceButton = PercentButton(Language.GetTextValue("Mods.customskin.UI.EditorReferenceReplace"), 0.49f, 0.49f, top + 74f);
-			referenceReplaceButton.OnLeftClick += (_, _) => ApplyReference(replace: true);
-			controls.Append(referenceReplaceButton);
+				var button = StyledPercentButton(text, 0, 1, top + row * 36, false);
+				button.OnLeftClick += (_, _) => action(); controls.Append(button); return button;
+			}
+			Add(UiText("EditorReferenceImport"), ImportReference, 0); Add(UiText("EditorReferenceReload"), () => ReloadReference(true), 1);
+			referenceVisibleButton = Add(WorkspaceText("ShowReferenceAllFrames"), () => { if (referenceImage != null) settings.ReferenceVisible = !settings.ReferenceVisible; RefreshLabels(); }, 2);
+			Add(UiText("EditorReferenceOpacityDown"), () => ChangeReferenceOpacity(-16), 3); Add(UiText("EditorReferenceOpacityUp"), () => ChangeReferenceOpacity(16), 4);
+			Add(UiText("EditorReferenceMirror"), ToggleReferenceMirror, 5); Add(UiText("EditorReferenceReset"), ResetReferencePosition, 6);
+			Add(UiText("EditorReferenceFolder"), OpenReferenceFolder, 7);
+			referenceOverlayButton = Add(UiText("EditorReferenceOverlay"), () => ApplyReference(false), 8);
+			referenceReplaceButton = Add(UiText("EditorReferenceReplace"), () => ApplyReference(true), 9);
 		}
 
 		private void ImportReference()
@@ -720,11 +630,6 @@ namespace customskin.Common.UI
 
 		private void ApplyReference(bool replace)
 		{
-			if (playing)
-			{
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorReferencePauseRequired"), Color.OrangeRed);
-				return;
-			}
 			if (referenceImage == null)
 			{
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorReferenceMissing", SkinCreatorSystem.ReferenceFileName), Color.Orange);
@@ -758,18 +663,6 @@ namespace customskin.Common.UI
 			RefreshLabels();
 		}
 
-		private void AdjustColor(string channel, int delta)
-		{
-			SkinEditorColor color = settings.Color;
-			byte Adjust(byte value) => (byte)Math.Clamp(value + delta, 0, 255);
-			SetColor(channel switch
-			{
-				"R" => color with { R = Adjust(color.R) },
-				"G" => color with { G = Adjust(color.G) },
-				"B" => color with { B = Adjust(color.B) },
-				_ => color with { A = Adjust(color.A) }
-			});
-		}
 
 		private void SetColor(SkinEditorColor color)
 		{
@@ -788,7 +681,7 @@ namespace customskin.Common.UI
 		private void OnCanvasChanged()
 		{
 			pendingDiscard = false;
-			if (settings.Tool == SkinEditorTool.Pencil)
+			if (settings.Tool is SkinEditorTool.Pencil or SkinEditorTool.FloodFill or SkinEditorTool.Line or SkinEditorTool.Rectangle or SkinEditorTool.Ellipse)
 				RememberRecentColor(settings.Color);
 			BuildPaletteButtons();
 			RefreshLabels();
@@ -835,6 +728,8 @@ namespace customskin.Common.UI
 
 		private void EndStroke()
 		{
+			canvas.CancelShape();
+			canvas.EndActiveStroke();
 			if (document.CommitStroke())
 				BuildPaletteButtons();
 		}
@@ -846,7 +741,7 @@ namespace customskin.Common.UI
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
 				return;
 			}
-			playing = false;
+			EndStroke();
 			BuildFrameButtons();
 			if (document.Undo()) { BuildPaletteButtons(); RefreshLabels(); }
 		}
@@ -858,7 +753,7 @@ namespace customskin.Common.UI
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
 				return;
 			}
-			playing = false;
+			EndStroke();
 			BuildFrameButtons();
 			if (document.Redo()) { BuildPaletteButtons(); RefreshLabels(); }
 		}
@@ -872,7 +767,6 @@ namespace customskin.Common.UI
 			}
 			try
 			{
-				playing = false;
 				EndStroke();
 				Creator.SaveEditorDocument(project, document);
 				Creator.WriteEditorSettings(project, settings);
@@ -912,6 +806,11 @@ namespace customskin.Common.UI
 
 		private void Export()
 		{
+			if (canvas.HasFloatingSelection)
+			{
+				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
+				return;
+			}
 			try
 			{
 				Save(apply: false);
@@ -933,6 +832,7 @@ namespace customskin.Common.UI
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorSelectionResolveFirst"), Color.Orange);
 				return;
 			}
+			EndStroke();
 			if (document.IsDirty)
 			{
 				SetStatus(Language.GetTextValue("Mods.customskin.UI.EditorReloadDirty"), Color.OrangeRed);
@@ -967,21 +867,12 @@ namespace customskin.Common.UI
 				document.GetSlot(SkinEditorPart.FrontArm, Pose, settings.Gender),
 				document.GetSlot(SkinEditorPart.BackArm, Pose, settings.Gender),
 				document.GetSlot(SkinEditorPart.Legs, Pose, settings.Gender)));
-			IReadOnlyList<SkinEditorPose> affected = document.GetAffectedPoses(activePart, Pose, settings.Gender);
-			string affectedGroups = string.Join(" · ", affected
-				.GroupBy(candidate => candidate.State, StringComparer.Ordinal)
-				.Select(group => $"{PoseStateName(group.Key)} ×{group.Count()}"));
-			affectedText.SetText(Language.GetTextValue("Mods.customskin.UI.EditorAffected", PartName(activePart),
-				document.GetSlot(activePart, Pose, settings.Gender), affected.Count, affectedGroups));
+
 			SkinEditorColor color = settings.Color;
 			colorText.SetText(Language.GetTextValue("Mods.customskin.UI.EditorColor", color.R, color.G, color.B, color.A) + " · " +
 				Language.GetTextValue("Mods.customskin.UI.EditorUndo") + $" {document.UndoStrokeCount}/{SkinEditorDocument.MaxUndoStrokes}");
-			colorText.TextColor = ToColor(color.A == 0 ? new SkinEditorColor(180, 180, 180, 255) : color);
-			if (confirmSelectionButton != null)
-			{
-				ApplyReferenceActionStyle(confirmSelectionButton, canvas.HasFloatingSelection);
-				ApplyReferenceActionStyle(cancelSelectionButton, canvas.HasFloatingSelection);
-			}
+			colorText.TextColor = Color.White;
+			RefreshWorkspaceOptions();
 			if (referenceText != null)
 			{
 				if (referenceImage == null)
@@ -997,8 +888,7 @@ namespace customskin.Common.UI
 							: Language.GetTextValue("Mods.customskin.UI.EditorReferenceNormal")));
 				}
 				ApplySelectedButtonStyle(referenceVisibleButton, referenceImage != null && settings.ReferenceVisible);
-				bool canApplyReference = referenceImage != null && settings.ReferenceVisible &&
-					!playing;
+				bool canApplyReference = referenceImage != null && settings.ReferenceVisible;
 				ApplyReferenceActionStyle(referenceOverlayButton, canApplyReference);
 				ApplyReferenceActionStyle(referenceReplaceButton, canApplyReference);
 			}
@@ -1015,6 +905,7 @@ namespace customskin.Common.UI
 		{
 			statusText.SetText(message);
 			statusText.TextColor = color;
+			LayoutWorkspace(true);
 		}
 
 		private static UIText Label(float left, float top, float scale, float height = 24f) => new(string.Empty, scale)
@@ -1027,22 +918,10 @@ namespace customskin.Common.UI
 			TextOriginX = 0f
 		};
 
-		private static UITextPanel<string> Button(string text, float left, float top, float width)
-		{
-			UITextPanel<string> button = new(text, 0.66f)
-			{
-				Left = new StyleDimension(left, 0f),
-				Top = new StyleDimension(top, 0f),
-				Width = new StyleDimension(width, 0f),
-				Height = new StyleDimension(32f, 0f)
-			};
-			button.WithFadedMouseOver();
-			return button;
-		}
 
 		private static UITextPanel<string> PercentButton(string text, float leftPercent, float widthPercent, float top)
 		{
-			UITextPanel<string> button = new(text, 0.66f)
+			UITextPanel<string> button = new SkinEditorTextButton(text, 0.66f)
 			{
 				Left = new StyleDimension(0f, leftPercent),
 				Top = new StyleDimension(top, 0f),
@@ -1055,7 +934,7 @@ namespace customskin.Common.UI
 
 		private static UITextPanel<string> StyledPercentButton(string text, float leftPercent, float widthPercent, float top, bool selected)
 		{
-			UITextPanel<string> button = new(text, 0.66f)
+			UITextPanel<string> button = new SkinEditorTextButton(text, 0.66f)
 			{
 				Left = new StyleDimension(0f, leftPercent),
 				Top = new StyleDimension(top, 0f),
@@ -1071,8 +950,8 @@ namespace customskin.Common.UI
 
 		private static void ApplySelectedButtonStyle(UITextPanel<string> button, bool selected)
 		{
-			button.BackgroundColor = selected ? new Color(214, 126, 42, 245) : new Color(63, 77, 130, 225);
-			button.BorderColor = selected ? new Color(255, 210, 92, 255) : new Color(18, 24, 48, 255);
+			button.BackgroundColor = selected ? new Color(21, 77, 91, 245) : new Color(49, 66, 108, 235);
+			button.BorderColor = selected ? new Color(56, 230, 226) : new Color(67, 88, 126);
 			button.TextColor = Color.White;
 		}
 
@@ -1083,21 +962,6 @@ namespace customskin.Common.UI
 			button.TextColor = enabled ? Color.White : Color.Gray;
 		}
 
-		private static UITextPanel<string> BottomButton(UIElement panel, string text, float left, float top, float width)
-		{
-			UITextPanel<string> button = Button(text, left, top, width);
-			button.Top = new StyleDimension(top, 1f);
-			panel.Append(button);
-			return button;
-		}
-
-		private static UITextPanel<string> PercentBottomButton(UIElement panel, string text, float leftPercent, float widthPercent, float top)
-		{
-			UITextPanel<string> button = PercentButton(text, leftPercent, widthPercent, top);
-			button.Top = new StyleDimension(top, 1f);
-			panel.Append(button);
-			return button;
-		}
 
 		private static Color ToColor(SkinEditorColor color) => new(color.R, color.G, color.B, color.A);
 		private static string PartName(SkinEditorPart part) => Language.GetTextValue($"Mods.customskin.UI.EditorParts.{part}");
@@ -1129,6 +993,17 @@ namespace customskin.Common.UI
 
 		private static string FrameButtonName(SkinEditorPose pose, int groupIndex)
 		{
+			if (pose.State == "weapon-arm")
+			{
+				string key = pose.ExplicitFrontArm switch
+				{
+					7 => "Full",
+					16 => "ThreeQuarters",
+					25 => "Quarter",
+					_ => "None"
+				};
+				return Language.GetTextValue($"Mods.customskin.UI.EditorWeaponFrames.{key}");
+			}
 			if (pose.State != "native-special")
 				return (groupIndex + 1).ToString();
 			return pose.LegFrame == 6
@@ -1137,101 +1012,11 @@ namespace customskin.Common.UI
 		}
 	}
 
-	internal sealed class SkinEditorToolIconButton : UIElement
-	{
-		private readonly SkinEditorTool tool;
-		private readonly Func<bool> selected;
-		private readonly string tooltip;
 
-		public SkinEditorToolIconButton(SkinEditorTool tool, Func<bool> selected, string tooltip)
-		{
-			this.tool = tool;
-			this.selected = selected;
-			this.tooltip = tooltip;
-		}
-
-		public override void Update(GameTime gameTime)
-		{
-			base.Update(gameTime);
-			if (IsMouseHovering)
-				Main.LocalPlayer.mouseInterface = true;
-		}
-
-		protected override void DrawSelf(SpriteBatch spriteBatch)
-		{
-			base.DrawSelf(spriteBatch);
-			Rectangle bounds = GetDimensions().ToRectangle();
-			Color background = selected() ? new Color(40, 112, 102, 245) :
-				IsMouseHovering ? new Color(83, 98, 155, 240) : new Color(63, 77, 130, 225);
-			Color border = selected() ? new Color(255, 210, 92) : new Color(18, 24, 48);
-			spriteBatch.Draw(TextureAssets.MagicPixel.Value, bounds, background);
-			DrawOutline(spriteBatch, bounds, border);
-
-			int centerX = bounds.Center.X;
-			int centerY = bounds.Center.Y;
-			switch (tool)
-			{
-				case SkinEditorTool.Pencil:
-					DrawPixel(spriteBatch, centerX - 9, centerY + 5, 7, new Color(18, 24, 42));
-					DrawPixel(spriteBatch, centerX - 5, centerY + 1, 7, new Color(18, 24, 42));
-					DrawPixel(spriteBatch, centerX - 1, centerY - 3, 7, new Color(18, 24, 42));
-					DrawPixel(spriteBatch, centerX + 3, centerY - 7, 7, new Color(18, 24, 42));
-					DrawPixel(spriteBatch, centerX - 7, centerY + 7, 3, new Color(255, 244, 190));
-					DrawPixel(spriteBatch, centerX - 3, centerY + 3, 4, new Color(48, 215, 235));
-					DrawPixel(spriteBatch, centerX + 1, centerY - 1, 4, new Color(58, 180, 232));
-					DrawPixel(spriteBatch, centerX + 5, centerY - 5, 4, new Color(240, 246, 255));
-					break;
-				case SkinEditorTool.Eraser:
-					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(centerX - 8, centerY - 5, 16, 11), new Color(240, 102, 146));
-					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(centerX + 2, centerY - 5, 6, 11), new Color(245, 235, 238));
-					DrawOutline(spriteBatch, new Rectangle(centerX - 8, centerY - 5, 16, 11), new Color(34, 25, 50));
-					break;
-				case SkinEditorTool.Eyedropper:
-					DrawPixel(spriteBatch, centerX - 7, centerY + 5, 5, new Color(67, 220, 229));
-					DrawPixel(spriteBatch, centerX - 3, centerY + 1, 4, new Color(198, 211, 224));
-					DrawPixel(spriteBatch, centerX, centerY - 2, 4, new Color(198, 211, 224));
-					DrawPixel(spriteBatch, centerX + 3, centerY - 5, 5, new Color(64, 70, 88));
-					break;
-				case SkinEditorTool.RectangleMove:
-					DrawRectangleIcon(spriteBatch, centerX - 9, centerY - 7, new Color(90, 225, 235));
-					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(centerX - 2, centerY - 1, 11, 2), Color.White);
-					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(centerX + 5, centerY - 4, 2, 8), Color.White);
-					break;
-				case SkinEditorTool.RectangleCopy:
-					DrawRectangleIcon(spriteBatch, centerX - 7, centerY - 5, new Color(100, 205, 245));
-					DrawRectangleIcon(spriteBatch, centerX - 2, centerY - 9, new Color(255, 230, 110));
-					break;
-			}
-
-			if (IsMouseHovering)
-				UICommon.TooltipMouseText(tooltip);
-		}
-
-		private static void DrawPixel(SpriteBatch spriteBatch, int x, int y, int size, Color color) =>
-			spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(x, y, size, size), color);
-
-		private static void DrawRectangleIcon(SpriteBatch spriteBatch, int x, int y, Color color)
-		{
-			Texture2D pixel = TextureAssets.MagicPixel.Value;
-			spriteBatch.Draw(pixel, new Rectangle(x, y, 12, 2), color);
-			spriteBatch.Draw(pixel, new Rectangle(x, y + 10, 12, 2), color);
-			spriteBatch.Draw(pixel, new Rectangle(x, y, 2, 12), color);
-			spriteBatch.Draw(pixel, new Rectangle(x + 10, y, 2, 12), color);
-		}
-
-		private static void DrawOutline(SpriteBatch spriteBatch, Rectangle rectangle, Color color)
-		{
-			Texture2D pixel = TextureAssets.MagicPixel.Value;
-			spriteBatch.Draw(pixel, new Rectangle(rectangle.X, rectangle.Y, rectangle.Width, 2), color);
-			spriteBatch.Draw(pixel, new Rectangle(rectangle.X, rectangle.Bottom - 2, rectangle.Width, 2), color);
-			spriteBatch.Draw(pixel, new Rectangle(rectangle.X, rectangle.Y, 2, rectangle.Height), color);
-			spriteBatch.Draw(pixel, new Rectangle(rectangle.Right - 2, rectangle.Y, 2, rectangle.Height), color);
-		}
-	}
 
 	internal sealed class SkinEditorColorPalette : UIElement
 	{
-		private const int HueColumns = 19;
+		private const int HueColumns = 12;
 		private const int Columns = HueColumns + 1;
 		private const int Rows = 6;
 		private readonly Func<SkinEditorColor> currentColor;
@@ -1688,7 +1473,27 @@ namespace customskin.Common.UI
 		private FloatingSelection? floatingSelection;
 		private int lastPixelX = -1;
 		private int lastPixelY = -1;
-		private int previousWheel;
+		private bool shapeDragging;
+		private int shapeStartX, shapeStartY, shapeEndX, shapeEndY;
+		private bool panning;
+		private Vector2 panMouse;
+		private bool suppressDrawingUntilRelease;
+		public Func<bool>? InputBlocked { get; set; }
+		public bool HasShapePreview => shapeDragging;
+		public void CancelShape() { shapeDragging = false; suppressDrawingUntilRelease = Main.mouseLeft; }
+		public void EndActiveStroke()
+		{
+			if (drawing) FinishStroke();
+			if (floatingSelection == null) selecting = false;
+			draggingSelection = false;
+			suppressDrawingUntilRelease = Main.mouseLeft;
+		}
+		public void FitToViewport()
+		{
+			var bounds = GetDimensions();
+			settings.Zoom = Math.Clamp((int)Math.Min((bounds.Width - 16) / SkinEditorDocument.CellWidth, (bounds.Height - 16) / SkinEditorDocument.CellHeight), 1, 32);
+			settings.CanvasPanX = settings.CanvasPanY = 0;
+		}
 		private byte[]? cachedComposite;
 		private SkinEditorPose? cachedPose;
 		private SkinEditorGender cachedGender;
@@ -1696,6 +1501,12 @@ namespace customskin.Common.UI
 		private bool cachedOnlySelectedPart;
 		private SkinEditorPart cachedPart;
 		private long cachedRevision = -1;
+		private byte[]? cachedHighlightMask;
+		private SkinEditorPose? cachedHighlightPose;
+		private SkinEditorGender cachedHighlightGender;
+		private bool cachedHighlightMirror;
+		private SkinEditorPart cachedHighlightPart;
+		private long cachedHighlightRevision = -1;
 
 		public SkinEditorCanvas(SkinEditorDocument document, SkinEditorSettings settings, Func<SkinEditorPart> part, Func<SkinEditorPose> pose,
 			Func<SkinReferenceImage?> reference, Func<SkinReferenceFrameSettings> referenceFrame,
@@ -1750,61 +1561,134 @@ namespace customskin.Common.UI
 		public override void Update(GameTime gameTime)
 		{
 			base.Update(gameTime);
-			if (IsMouseHovering)
+			bool left = Main.mouseLeft;
+			bool blocked = InputBlocked?.Invoke() == true;
+			bool hovered = IsMouseHovering && !blocked;
+			if (!Main.hasFocus)
+			{
+				if (drawing) FinishStroke();
+				CancelShape(); panning = draggingSelection = false;
+				if (floatingSelection == null) selecting = false;
+				previousLeft = left; return;
+			}
+			if (hovered)
 			{
 				Main.LocalPlayer.mouseInterface = true;
 				PlayerInput.LockVanillaMouseScroll("CustomSkinEditor");
 				int wheel = PlayerInput.ScrollWheelDeltaForUI;
-				if (wheel != 0 && wheel != previousWheel)
-					settings.Zoom = Math.Clamp(settings.Zoom + Math.Sign(wheel), 2, 16);
-				previousWheel = wheel;
-			}
-			else
-			{
-				previousWheel = 0;
-			}
-
-			bool left = Main.mouseLeft;
-			if (settings.Tool is SkinEditorTool.RectangleMove or SkinEditorTool.RectangleCopy)
-			{
-				HandleSelectionInput(left);
-				previousLeft = left;
-				return;
-			}
-			if (!Main.hasFocus || !IsMouseHovering)
-			{
-				if (drawing) FinishStroke();
-				previousLeft = left;
-				return;
-			}
-
-			if (left)
-			{
-				if (TryMousePixel(out int x, out int y))
+				if (wheel != 0 && !shapeDragging && !drawing && !panning)
 				{
-					if (settings.Tool == SkinEditorTool.Eyedropper)
-					{
-						if (!previousLeft) colorPicked(document.ReadTargetPixel(part(), pose(), settings.Gender, x, y));
-					}
-					else
-					{
-						if (!drawing)
-						{
-							document.BeginStroke(part(), pose(), settings.Gender);
-							drawing = true;
-							lastPixelX = lastPixelY = -1;
-						}
-						DrawLine(lastPixelX, lastPixelY, x, y, settings.Tool == SkinEditorTool.Eraser ? SkinEditorColor.Transparent : settings.Color);
-						lastPixelX = x;
-						lastPixelY = y;
-					}
+					Rectangle bounds = GetViewportBounds();
+					int next = Math.Clamp(settings.Zoom + Math.Sign(wheel), 1, 32);
+					Vector2 mouse = SkinEditorInput.Mouse;
+					(settings.CanvasPanX, settings.CanvasPanY) = SkinEditorViewport.ZoomAt(bounds.X, bounds.Y, bounds.Width, bounds.Height,
+						settings.Zoom, next, settings.CanvasPanX, settings.CanvasPanY, mouse.X, mouse.Y);
+					settings.Zoom = next;
 				}
 			}
-			else if (drawing)
+			bool panHeld = Main.mouseMiddle || left && Main.keyState.IsKeyDown(Keys.Space);
+			if (panHeld && (hovered || panning) && !blocked)
 			{
-				FinishStroke();
+				if (drawing) FinishStroke();
+				CancelShape();
+				Vector2 mouse = SkinEditorInput.Mouse;
+				if (panning)
+				{
+					settings.CanvasPanX += (mouse.X - panMouse.X) / settings.Zoom;
+					settings.CanvasPanY += (mouse.Y - panMouse.Y) / settings.Zoom;
+				}
+				panning = true; panMouse = mouse; previousLeft = left; return;
 			}
+			panning = false;
+			if (!left) suppressDrawingUntilRelease = false;
+			if (suppressDrawingUntilRelease) { previousLeft = left; return; }
+			if (shapeDragging && blocked) { CancelShape(); previousLeft = left; return; }
+			if (shapeDragging)
+			{
+				UpdateShapeEnd();
+				if (!left)
+				{
+					shapeDragging = false;
+					if (document.ApplyShape(part(), pose(), settings.Gender, settings.Tool, shapeStartX, shapeStartY,
+						shapeEndX, shapeEndY, settings.Color, settings.ShapeFilled)) changed();
+				}
+				previousLeft = left; return;
+			}
+			if (blocked)
+			{
+				if (drawing) FinishStroke();
+				if (floatingSelection == null) selecting = false;
+				draggingSelection = false;
+				previousLeft = left; return;
+			}
+			if (settings.Tool is SkinEditorTool.RectangleMove or SkinEditorTool.RectangleCopy)
+			{
+				HandleSelectionInput(left); previousLeft = left; return;
+			}
+			if (!hovered)
+			{
+				if (drawing) FinishStroke();
+				previousLeft = left; return;
+			}
+			if (settings.Tool is SkinEditorTool.Line or SkinEditorTool.Rectangle or SkinEditorTool.Ellipse)
+			{
+				if (left && !previousLeft && TryMousePixel(out int x, out int y))
+				{
+					shapeStartX = shapeEndX = x; shapeStartY = shapeEndY = y; shapeDragging = true;
+				}
+			}
+			else if (settings.Tool == SkinEditorTool.FloodFill)
+			{
+				if (left && !previousLeft && TryMousePixel(out int x, out int y) &&
+					document.FloodFill(part(), pose(), settings.Gender, x, y, settings.Color)) changed();
+			}
+			else if (settings.Tool == SkinEditorTool.Eyedropper)
+			{
+				if (left && !previousLeft && TryMousePixel(out int x, out int y))
+					colorPicked(document.ReadTargetPixel(part(), pose(), settings.Gender, x, y));
+			}
+			else if (left && TryMousePixel(out int x, out int y))
+			{
+				if (!drawing && !previousLeft)
+				{
+					document.BeginStroke(part(), pose(), settings.Gender); drawing = true; lastPixelX = lastPixelY = -1;
+				}
+				if (drawing)
+				{
+					DrawLine(lastPixelX, lastPixelY, x, y, settings.Tool == SkinEditorTool.Eraser ? SkinEditorColor.Transparent : settings.Color);
+					lastPixelX = x; lastPixelY = y;
+				}
+			}
+			else if (!left && drawing) FinishStroke();
 			previousLeft = left;
+		}
+
+		private void UpdateShapeEnd()
+		{
+			Rectangle rectangle = GetCanvasRectangle();
+			Vector2 mouse = SkinEditorInput.Mouse;
+			int x = (int)MathF.Floor((mouse.X - rectangle.X) / settings.Zoom);
+			int y = (int)MathF.Floor((mouse.Y - rectangle.Y) / settings.Zoom);
+			if (settings.MirrorPreview) x = SkinEditorDocument.CellWidth - 1 - x;
+			x = Math.Clamp(x, -160, 200); y = Math.Clamp(y, -224, 280);
+			if (Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift))
+			{
+				int dx = x - shapeStartX, dy = y - shapeStartY;
+				if (settings.Tool == SkinEditorTool.Line)
+				{
+					double angle = Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+					double length = Math.Sqrt(dx * dx + dy * dy);
+					x = shapeStartX + (int)Math.Round(Math.Cos(angle) * length);
+					y = shapeStartY + (int)Math.Round(Math.Sin(angle) * length);
+				}
+				else
+				{
+					int side = Math.Max(Math.Abs(dx), Math.Abs(dy));
+					x = shapeStartX + (dx < 0 ? -side : side);
+					y = shapeStartY + (dy < 0 ? -side : side);
+				}
+			}
+			shapeEndX = x; shapeEndY = y;
 		}
 
 		private void HandleSelectionInput(bool left)
@@ -1959,7 +1843,6 @@ namespace customskin.Common.UI
 					}
 				}
 			}
-			DrawSelectionLayer(spriteBatch, canvas, zoom);
 			if (settings.ShowGrid && zoom >= 4)
 			{
 				Color grid = new(0, 0, 0, 80);
@@ -1968,36 +1851,93 @@ namespace customskin.Common.UI
 				for (int y = 0; y <= SkinEditorDocument.CellHeight; y++)
 					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X, canvas.Y + y * zoom, canvas.Width, 1), grid);
 			}
+			DrawSelectedPartHighlight(spriteBatch, canvas, zoom, currentPose);
+			DrawSelectionLayer(spriteBatch, canvas, zoom);
+			if (shapeDragging)
+			{
+				foreach (var point in SkinEditorDrawing.GetShapePixels(settings.Tool, shapeStartX, shapeStartY, shapeEndX, shapeEndY, settings.ShapeFilled))
+				{
+					int visualX = settings.MirrorPreview ? SkinEditorDocument.CellWidth - 1 - point.X : point.X;
+					Color ghost = new(settings.Color.R, settings.Color.G, settings.Color.B, (byte)Math.Max(80, (int)settings.Color.A));
+					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X + visualX * zoom, canvas.Y + point.Y * zoom, zoom, zoom), ghost);
+				}
+			}
 		}
 
-		private Rectangle GetCanvasRectangle()
+		private void DrawSelectedPartHighlight(SpriteBatch spriteBatch, Rectangle canvas, int zoom, SkinEditorPose currentPose)
+		{
+			if (settings.OnlySelectedPart || !settings.HighlightSelectedPart)
+				return;
+
+			SkinEditorPart currentPart = part();
+			if (cachedHighlightMask == null || !ReferenceEquals(cachedHighlightPose, currentPose) ||
+				cachedHighlightGender != settings.Gender || cachedHighlightMirror != settings.MirrorPreview ||
+				cachedHighlightPart != currentPart || cachedHighlightRevision != document.ContentRevision)
+			{
+				cachedHighlightMask = document.ComposeSelectedPart(currentPart, currentPose, settings.Gender, settings.MirrorPreview);
+				cachedHighlightPose = currentPose;
+				cachedHighlightGender = settings.Gender;
+				cachedHighlightMirror = settings.MirrorPreview;
+				cachedHighlightPart = currentPart;
+				cachedHighlightRevision = document.ContentRevision;
+			}
+
+			byte[] mask = cachedHighlightMask;
+			Texture2D pixel = TextureAssets.MagicPixel.Value;
+			Color highlight = new(56, 230, 226, 245);
+			int thickness = Math.Clamp(zoom / 4, 1, 2);
+			for (int y = 0; y < SkinEditorDocument.CellHeight; y++)
+			{
+				for (int x = 0; x < SkinEditorDocument.CellWidth; x++)
+				{
+					if (!IsOpaque(mask, x, y))
+						continue;
+					int screenX = canvas.X + x * zoom;
+					int screenY = canvas.Y + y * zoom;
+					if (!IsOpaque(mask, x - 1, y))
+						spriteBatch.Draw(pixel, new Rectangle(screenX, screenY, thickness, zoom), highlight);
+					if (!IsOpaque(mask, x + 1, y))
+						spriteBatch.Draw(pixel, new Rectangle(screenX + zoom - thickness, screenY, thickness, zoom), highlight);
+					if (!IsOpaque(mask, x, y - 1))
+						spriteBatch.Draw(pixel, new Rectangle(screenX, screenY, zoom, thickness), highlight);
+					if (!IsOpaque(mask, x, y + 1))
+						spriteBatch.Draw(pixel, new Rectangle(screenX, screenY + zoom - thickness, zoom, thickness), highlight);
+				}
+			}
+		}
+
+		private static bool IsOpaque(byte[] pixels, int x, int y)
+		{
+			if ((uint)x >= SkinEditorDocument.CellWidth || (uint)y >= SkinEditorDocument.CellHeight)
+				return false;
+			return pixels[(y * SkinEditorDocument.CellWidth + x) * 4 + 3] != 0;
+		}
+
+		private Rectangle GetViewportBounds()
 		{
 			Rectangle bounds = GetDimensions().ToRectangle();
-			int fit = Math.Max(1, Math.Min((bounds.Width - 16) / SkinEditorDocument.CellWidth, (bounds.Height - 16) / SkinEditorDocument.CellHeight));
-			int zoom = Math.Max(1, Math.Min(settings.Zoom, fit));
-			int width = SkinEditorDocument.CellWidth * zoom;
-			int height = SkinEditorDocument.CellHeight * zoom;
-			return new Rectangle(bounds.Center.X - width / 2, bounds.Center.Y - height / 2, width, height);
+			bounds.Width &= ~1; bounds.Height &= ~1;
+			return bounds;
 		}
-
-		private bool TryMousePixel(out int x, out int y)
+		private Rectangle GetCanvasRectangle()
 		{
-			Rectangle canvas = GetCanvasRectangle();
-			int zoom = canvas.Width / SkinEditorDocument.CellWidth;
-			x = (Main.mouseX - canvas.X) / zoom;
-			y = (Main.mouseY - canvas.Y) / zoom;
-			if (!canvas.Contains(Main.mouseX, Main.mouseY)) return false;
-			if (settings.MirrorPreview) x = SkinEditorDocument.CellWidth - 1 - x;
+			Rectangle bounds = GetViewportBounds();
+			var origin = SkinEditorViewport.GetOrigin(bounds.X, bounds.Y, bounds.Width, bounds.Height,
+				settings.Zoom, settings.CanvasPanX, settings.CanvasPanY);
+			return new Rectangle((int)origin.X, (int)origin.Y, SkinEditorDocument.CellWidth * settings.Zoom, SkinEditorDocument.CellHeight * settings.Zoom);
+		}
+		private bool TryMousePixel(out int x, out int y) => TryMousePixel(settings.MirrorPreview, out x, out y);
+		private bool TryMouseVisualPixel(out int x, out int y) => TryMousePixel(false, out x, out y);
+		private bool TryMousePixel(bool mirror, out int x, out int y)
+		{
+			Rectangle bounds = GetViewportBounds(), drawnCanvas = GetCanvasRectangle();
+			Vector2 mouse = SkinEditorInput.Mouse;
+			x = (int)MathF.Floor((mouse.X - drawnCanvas.X) / settings.Zoom);
+			y = (int)MathF.Floor((mouse.Y - drawnCanvas.Y) / settings.Zoom);
+			if (!bounds.Contains(mouse.ToPoint()) || (uint)x >= SkinEditorDocument.CellWidth || (uint)y >= SkinEditorDocument.CellHeight)
+				return false;
+			if (mirror) x = SkinEditorDocument.CellWidth - 1 - x;
 			return true;
-		}
-
-		private bool TryMouseVisualPixel(out int x, out int y)
-		{
-			Rectangle canvas = GetCanvasRectangle();
-			int zoom = canvas.Width / SkinEditorDocument.CellWidth;
-			x = (Main.mouseX - canvas.X) / zoom;
-			y = (Main.mouseY - canvas.Y) / zoom;
-			return canvas.Contains(Main.mouseX, Main.mouseY);
 		}
 
 		private void DrawSelectionLayer(SpriteBatch spriteBatch, Rectangle canvas, int zoom)

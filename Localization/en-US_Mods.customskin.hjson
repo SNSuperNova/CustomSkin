@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: Open Skin Manager
 
 Commands: {
 	Description: Open the CustomSkin manager or reload multiplayer skins.
-	Usage: Usage: /cskin or /cskin reload
+	Usage: Usage: /cskin or /cskinreload
 }
 
 Network: {
 	ReloadStarted: Multiplayer skin resync requested. Remote appearances will return after validation.
-	ReloadUnavailable: /cskin reload can only be used after entering a multiplayer world.
-	ReloadHint: Use /cskin reload to resync manually.
+	ReloadUnavailable: /cskinreload can only be used after entering a multiplayer world.
+	ReloadHint: Use /cskinreload to resync manually.
 	ServerRejected: The server rejected a skin transfer or its validation failed.
 	UploadTimeout: Uploading the selected skin to the server timed out.
 	DownloadTimeout: Downloading another player's skin timed out.
@@ -124,6 +124,12 @@ UI: {
 	EditorZoomHint: Scroll to zoom canvas
 	EditorCopyPrevious: Copy to Previous
 	EditorCopyNext: Copy to Next
+	EditorImportSequence: Import Sequence {0}x{1}
+	EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
+	EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
+	EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
+	EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.
 	EditorPreviousFrame: previous
 	EditorNextFrame: next
 	EditorCopyUnavailable: The current animation group has no {0} frame to copy to.
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: left
 	EditorRight: right
 
+	EditorWorkspace: {
+		Outline: Outline
+		Solid: Solid
+		Actions: Actions
+		Frames: Frames
+		CommonColors: Common Colors
+		FixedPalette: Fixed Palette
+		FreeColor: Color Picker
+		Reference: Reference Image
+		PreviewTitle: Action Preview
+		PartsTitle: Body Parts
+		ResizePanels: Drag to resize the panel
+		WindowHint: Drag the title to move; click − to collapse; drag the bottom-right corner to resize
+		MirrorCanvas: Mirror Canvas
+		OnlySelectedPart: Show Selected Part Only
+		Checkerboard: Transparency Checkerboard
+		FitCanvas: Fit and Center Canvas
+		ShowReferenceAllFrames: Show Reference (All Frames)
+		SelectionConfirm: Confirm Selection (Enter)
+		SelectionCancel: Cancel Selection (Esc)
+		SaveProject: Save Project (Ctrl+S)
+		ReloadProject: Reload Project
+		BackToCreator: Back to Skin Creator
+		ImportSequence: Import Sequence
+		LeftShoulder: Left Shoulder
+		RightShoulder: Right Shoulder
+		LeftHand: Left Hand
+		RightHand: Right Hand
+		Body: Body
+		Shortcuts: "[c/70DCD8:Wheel] Zoom  [c/70DCD8:Space+Drag/Middle Mouse] Pan  [c/70DCD8:Arrows/Arrows+Shift] Move Reference/Selection  [c/F4CD78:Shift] Constrain Shape  [c/A5E5B3:Enter/Esc] Confirm/Cancel Selection  [c/99BDF6:Ctrl+Z/Y] Undo/Redo  [c/99BDF6:Ctrl+S] Save"
+	}
+
 	EditorParts: {
 		Head: Head
 		Torso: Torso
@@ -207,6 +245,10 @@ UI: {
 		Eyedropper: Eyedropper
 		RectangleMove: Rectangle Move
 		RectangleCopy: Rectangle Copy
+		FloodFill: Flood Fill
+		Line: Line
+		Rectangle: Rectangle
+		Ellipse: Ellipse
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: Import complete: {0} new, {1} already installed.
 	ExampleReady: The bundled example was imported and selected.
 	OperationFailed: Operation failed. Code: {0}  Detail: {1}
+
+	EditorWeaponFrames: {
+		None: Retracted
+		Quarter: Quarter Reach
+		ThreeQuarters: Three-Quarter Reach
+		Full: Full Reach
+	}
+
+	EditorUnsavedCloseBlocked: Unsaved changes are present. Save them before closing the editor.
+	EditorActionPreviewWeapon: Action Preview (1x): {0} · vanilla weapon grip
+	EditorActionPreview: Action Preview (1x): {0}
+	EditorSectionReference: Reference Image
+	EditorSectionColors: Colors
+	EditorSectionTools: Drawing Tools
+	EditorSectionPartCanvas: Part & Canvas
+	EditorSectionAnimation: Animation & Frames
+	EditorHighlightPart: Highlight Part
 }
 
 Errors: {

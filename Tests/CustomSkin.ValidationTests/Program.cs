@@ -3,6 +3,7 @@ using customskin.Common.Networking;
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using System.Text.Json;
 
 if (args is ["--validate-package", string packagePath])
 {
@@ -91,15 +92,38 @@ try
 		("server cache resource limit", TestServerCacheResourceLimit),
 		("server cache byte limit", TestServerCacheByteLimit),
 		("server upload cooldown boundary", TestServerUploadCooldownBoundary),
+		("startup assignment refresh schedule", TestStartupAssignmentRefreshSchedule),
 		("import error hint routing", TestImportErrorHintRouting),
 		("import error display sanitization", TestImportErrorDisplaySanitization),
 		("Chinese/English localization key and placeholder parity", TestLocalizationParity),
+		("editor workspace localization and tool coverage in all nine languages", TestEditorWorkspaceLocalization),
 		("localization unquoted value syntax guard", TestLocalizationUnquotedValueSyntax),
 		("composite body atlas registration contract", TestCompositeBodyAtlasRegistration),
 		("creator project deterministic export", TestCreatorProjectDeterministicExport),
 		("creator project rejects wrong PNG", TestCreatorProjectRejectsWrongPng),
 		("editor stroke undo redo", TestEditorStrokeUndoRedo),
+		("editor flood fill connectivity and target isolation", TestEditorFloodFillConnectivity),
+		("editor flood fill transparent RGB and alpha", TestEditorFloodFillTransparency),
+		("editor shape line and rectangle clipping", TestEditorShapeLineRectangle),
+		("editor ellipse symmetry and degenerate bounds", TestEditorEllipseGeometry),
+		("editor shape undo redo and gender synchronization", TestEditorShapeUndoGender),
+		("editor unchanged drawing preserves undo redo", TestEditorDrawingUnchanged),
+		("editor shape reversal and bounds matrix", TestEditorShapeBoundsMatrix),
+		("editor viewport zoom anchor invariant", TestEditorViewportZoomAnchor),
+		("editor viewport pan mirror and source mapping", TestEditorViewportPanMirror),
+		("editor viewport clipping and negative floor", TestEditorViewportClipping),
+		("editor workspace responsive layout and minimum canvas", TestEditorWorkspaceLayout),
+		("editor workspace invalid sizing fallback", TestEditorWorkspaceInvalidSizing),
+		("editor legacy numeric tool and part settings remain compatible", TestEditorLegacyNumericSettings),
+		("editor legacy saved layout resets to compact corners", TestEditorLegacyLayoutMigration),
+		("editor current layout round trip preserves custom resizing", TestEditorCurrentLayoutPersistence),
+		("editor layout migration preserves authoring preferences", TestEditorLayoutMigrationPreservesPreferences),
+		("editor part selector complete anatomical layout and single shoe", TestEditorPartLayout),
+		("editor part selector mirrored part binding", TestEditorPartLayoutMirror),
+		("editor part selector screen-space icons labels and caching", TestEditorPartLayoutPresentation),
 		("editor selected part copy", TestEditorSelectedPartCopy),
+		("editor animation sequence import", TestEditorAnimationSequenceImport),
+		("editor animation sequence shared-slot guard", TestEditorAnimationSequenceSharedSlotGuard),
 		("editor gender-specific cells synchronize", TestEditorGenderSynchronization),
 		("editor pose composition and mirror", TestEditorPoseCompositionAndMirror),
 		("editor selected part composition", TestEditorSelectedPartComposition),
@@ -109,6 +133,7 @@ try
 		("editor floating selection move crop and undo", TestEditorFloatingSelectionMove),
 		("editor shared slot reporting", TestEditorSharedSlotReporting),
 		("editor undo history bounded", TestEditorUndoHistoryBounded),
+		("editor body-action weapon sweep", TestEditorBodyActionWeaponSweep),
 		("editor PNG encoding", TestEditorPngEncoding)
 	};
 
@@ -368,6 +393,21 @@ SkinNetworkPolicy CreatePolicy(
 	=> new(allowUploads, maxUploadBytes, maxCachedResources, maxCachedBytes,
 		uploadCooldown ?? TimeSpan.FromSeconds(5), bannedHashes);
 
+void TestStartupAssignmentRefreshSchedule()
+{
+	if (StartupAssignmentRefreshSchedule.DurationTicks != 60 * 60 ||
+		StartupAssignmentRefreshSchedule.IntervalTicks != 5 * 60 ||
+		StartupAssignmentRefreshSchedule.RequestCount != 12)
+		throw new InvalidOperationException("Startup assignment refresh timing changed unexpectedly.");
+
+	for (int tick = 0; tick <= StartupAssignmentRefreshSchedule.DurationTicks + StartupAssignmentRefreshSchedule.IntervalTicks; tick++)
+	{
+		bool expected = tick > 0 && tick <= StartupAssignmentRefreshSchedule.DurationTicks && tick % StartupAssignmentRefreshSchedule.IntervalTicks == 0;
+		if (StartupAssignmentRefreshSchedule.IsRefreshDue(tick) != expected)
+			throw new InvalidOperationException($"Unexpected startup assignment refresh decision at tick {tick}.");
+	}
+}
+
 void TestImportErrorHintRouting()
 {
 	(string? Code, string Suffix)[] cases =
@@ -408,6 +448,76 @@ void TestLocalizationParity()
 	string[] chinese = LocalizationShape(chinesePath);
 	if (!baseline.SequenceEqual(chinese, StringComparer.Ordinal))
 		throw new InvalidOperationException("Simplified Chinese localization key/placeholder shape differs from English.");
+}
+
+void TestEditorWorkspaceLocalization()
+{
+	string[] locales = { "en-US", "zh-Hans", "de-DE", "it-IT", "fr-FR", "es-ES", "ru-RU", "pt-BR", "pl-PL" };
+	string[] expectedKeys =
+	{
+		"Outline", "Solid", "Actions", "Frames", "CommonColors", "FixedPalette", "FreeColor", "Reference",
+		"PreviewTitle", "PartsTitle", "ResizePanels", "WindowHint", "MirrorCanvas", "OnlySelectedPart",
+		"Checkerboard", "FitCanvas", "ShowReferenceAllFrames", "SelectionConfirm", "SelectionCancel",
+		"SaveProject", "ReloadProject", "BackToCreator", "ImportSequence", "LeftShoulder", "RightShoulder",
+		"LeftHand", "RightHand", "Body", "Shortcuts"
+	};
+	string[] tools = { "RectangleMove", "RectangleCopy", "FloodFill", "Line", "Rectangle", "Ellipse" };
+	Dictionary<string, string>? baseline = null;
+	foreach (string locale in locales)
+	{
+		string path = Path.Combine(root, "Localization", locale + "_Mods.customskin.hjson");
+		string[] lines = File.ReadAllLines(path, Encoding.UTF8);
+		Dictionary<string, string> values = new(StringComparer.Ordinal);
+		foreach (string line in KnownBlock(lines, "EditorWorkspace", locale))
+		{
+			if (string.IsNullOrWhiteSpace(line)) continue;
+			var entry = System.Text.RegularExpressions.Regex.Match(line,
+				"^\\s*([A-Za-z][A-Za-z0-9]*):\\s*(\"(?:[^\"\\\\]|\\\\.)*\")\\s*$");
+			if (!entry.Success)
+				throw new InvalidOperationException($"{locale}: workspace values must be active, JSON-quoted strings: {line.Trim()}");
+			string key = entry.Groups[1].Value;
+			string? value = JsonSerializer.Deserialize<string>(entry.Groups[2].Value);
+			if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(key, value))
+				throw new InvalidOperationException($"{locale}: empty or duplicate workspace key {key}.");
+		}
+		if (!values.Keys.OrderBy(key => key, StringComparer.Ordinal).SequenceEqual(expectedKeys.OrderBy(key => key, StringComparer.Ordinal)))
+			throw new InvalidOperationException($"{locale}: expected all 29 workspace keys, without extras or commented fallbacks.");
+		baseline ??= values;
+		foreach (string key in expectedKeys)
+		{
+			string[] actual = Placeholders(values[key]);
+			if (!actual.SequenceEqual(Placeholders(baseline[key]), StringComparer.Ordinal))
+				throw new InvalidOperationException($"{locale}: workspace placeholder mismatch in {key}.");
+		}
+		string shortcuts = values["Shortcuts"];
+		var colorTags = System.Text.RegularExpressions.Regex.Matches(shortcuts, @"\[c/[A-Fa-f0-9]{6}:[^\[\]\r\n]+\]");
+		if (colorTags.Count != 7 || shortcuts.Count(character => character == '[') != 7 || shortcuts.Count(character => character == ']') != 7)
+			throw new InvalidOperationException($"{locale}: shortcut hints require seven complete, balanced Terraria color tags.");
+		string[] toolLines = KnownBlock(lines, "EditorTools", locale);
+		foreach (string tool in tools)
+		{
+			if (toolLines.Count(line => System.Text.RegularExpressions.Regex.IsMatch(line, "^\\s*" + tool + ":\\s*\\S")) != 1)
+				throw new InvalidOperationException($"{locale}: {tool} needs one active localized tool name.");
+		}
+	}
+
+	static string[] Placeholders(string value) => System.Text.RegularExpressions.Regex.Matches(value, @"\{\d+\}")
+		.Cast<System.Text.RegularExpressions.Match>().Select(match => match.Value).OrderBy(value => value, StringComparer.Ordinal).ToArray();
+
+	// This only extracts the two known flat localization blocks. Full HJSON
+	// parsing is checked separately with the loader's parser, not emulated here.
+	static string[] KnownBlock(string[] lines, string name, string locale)
+	{
+		int[] starts = Enumerable.Range(0, lines.Length)
+			.Where(index => System.Text.RegularExpressions.Regex.IsMatch(lines[index], "^\\t" + name + ":\\s*\\{\\s*$")).ToArray();
+		if (starts.Length != 1)
+			throw new InvalidOperationException($"{locale}: expected one active UI.{name} block.");
+		int start = starts[0] + 1;
+		int end = Array.FindIndex(lines, start, line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\t\}\s*$"));
+		if (end < 0)
+			throw new InvalidOperationException($"{locale}: UI.{name} is not closed.");
+		return lines[start..end];
+	}
 }
 
 void TestLocalizationUnquotedValueSyntax()
@@ -453,6 +563,27 @@ void TestCompositeBodyAtlasRegistration()
 		throw new InvalidOperationException("Runtime drawing no longer replaces the registered composite body texture.");
 }
 
+void TestEditorBodyActionWeaponSweep()
+{
+	SkinEditorPose[] poses = SkinEditorDocument.Poses
+		.Where(pose => string.Equals(pose.State, "body-action", StringComparison.Ordinal))
+		.ToArray();
+	if (poses.Length != 4)
+		throw new InvalidOperationException("Expected four body-action poses for the preview weapon sweep.");
+
+	float[] rotations = poses.Select(pose => SkinEditorPreviewMotion.GetWeaponRotation(pose, 1)).ToArray();
+	if (MathF.Abs(rotations[0] + MathF.PI / 2f) > 0.0001f ||
+		MathF.Abs(rotations[^1] - MathF.PI / 2f) > 0.0001f)
+		throw new InvalidOperationException("Body-action preview weapon does not cover the expected 180-degree arc.");
+	for (int index = 1; index < rotations.Length; index++)
+	{
+		if (rotations[index] <= rotations[index - 1])
+			throw new InvalidOperationException("Body-action preview weapon rotation is not monotonic.");
+	}
+	if (MathF.Abs(SkinEditorPreviewMotion.GetWeaponRotation(poses[0], -1) + rotations[0]) > 0.0001f)
+		throw new InvalidOperationException("Body-action preview weapon rotation is not mirrored for left-facing poses.");
+}
+
 string[] LocalizationShape(string path)
 {
 	List<string> shape = new();
@@ -494,10 +625,13 @@ void TestCreatorProjectDeterministicExport()
 	string references = Path.Combine(project, "references");
 	Directory.CreateDirectory(references);
 	File.Copy(Path.Combine(root, "Assets", "TestSkin", "Stage1ExampleIcon.png"), Path.Combine(references, "reference.png"));
+	string editorState = Path.Combine(project, "editor-state.json");
+	File.WriteAllText(editorState, """{"layoutRevision":0,"previewWidth":637,"partWindowX":0.37,"note":"private creator state"}""");
 	string first = SkinProjectPackage.Export(project, Path.Combine(tempRoot, "creator-first.cskin"));
+	File.WriteAllText(editorState, """{"layoutRevision":999,"previewWidth":140,"partWindowX":0,"note":"different private editor state"}""");
 	string second = SkinProjectPackage.Export(project, Path.Combine(tempRoot, "creator-second.cskin"));
 	if (!File.ReadAllBytes(first).SequenceEqual(File.ReadAllBytes(second)))
-		throw new InvalidOperationException("Equivalent creator project exports were not byte-identical.");
+		throw new InvalidOperationException("Equivalent creator project exports changed when only private editor layout state changed.");
 	ValidatedSkinPackage package = SkinPackageImporter.ValidateAndRead(first);
 	if (package.Manifest.Id != "author.test_skin")
 		throw new InvalidOperationException("Creator export manifest changed unexpectedly.");
@@ -505,6 +639,8 @@ void TestCreatorProjectDeterministicExport()
 	using ZipArchive archive = new(stream, ZipArchiveMode.Read);
 	if (archive.Entries.Any(entry => entry.FullName.StartsWith("references/", StringComparison.Ordinal)))
 		throw new InvalidOperationException("Creator export leaked the private reference PNG into the sharing package.");
+	if (archive.Entries.Any(entry => entry.FullName.Equals("editor-state.json", StringComparison.OrdinalIgnoreCase)))
+		throw new InvalidOperationException("Creator export leaked editor settings or layout revision into the sharing package.");
 }
 
 void TestCreatorProjectRejectsWrongPng()
@@ -562,6 +698,68 @@ void TestEditorSelectedPartCopy()
 		throw new InvalidOperationException("Copying the selected part changed another atlas part.");
 	if (!editor.Undo() || editor.ReadTargetPixel(SkinEditorPart.Head, target, SkinEditorGender.Male, 4, 5) != targetColor)
 		throw new InvalidOperationException("Selected-part copy was not undoable as one stroke.");
+}
+
+void TestEditorAnimationSequenceImport()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose[] poses = SkinEditorDocument.Poses.Where(pose => pose.State == "jump-air").ToArray();
+	SkinEditorColor first = new(220, 30, 40, 255);
+	SkinEditorColor second = new(20, 180, 90, 255);
+	byte[] pixels = new byte[poses.Length * SkinEditorDocument.CellWidth * SkinEditorDocument.CellHeight * 4];
+	int sequenceWidth = poses.Length * SkinEditorDocument.CellWidth;
+	WriteReferencePixel(pixels, sequenceWidth, 2, 3, first);
+	WriteReferencePixel(pixels, sequenceWidth, SkinEditorDocument.CellWidth + 4, 5, second);
+	SkinReferenceImage sequence = new(sequenceWidth, SkinEditorDocument.CellHeight, pixels);
+
+	SkinEditorSequenceImportResult result = editor.ImportAnimationSequence(SkinEditorPart.Head, poses, SkinEditorGender.Male, sequence);
+	if (result.Status != SkinEditorSequenceImportStatus.Imported || result.FrameCount != 2 || result.UniqueSlotCount != 2)
+		throw new InvalidOperationException("Animation sequence import returned unexpected metadata.");
+	if (editor.ReadTargetPixel(SkinEditorPart.Head, poses[0], SkinEditorGender.Male, 2, 3) != first ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, poses[1], SkinEditorGender.Male, 4, 5) != second)
+		throw new InvalidOperationException("Animation sequence frames were not split into their target poses.");
+	if (editor.ReadTargetPixel(SkinEditorPart.Legs, poses[0], SkinEditorGender.Male, 2, 3).A != 0)
+		throw new InvalidOperationException("Animation sequence import modified a non-selected part.");
+	if (editor.UndoStrokeCount != 1 || !editor.Undo() ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, poses[0], SkinEditorGender.Male, 2, 3).A != 0 ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, poses[1], SkinEditorGender.Male, 4, 5).A != 0)
+		throw new InvalidOperationException("Animation sequence import was not undoable as one operation.");
+
+	try
+	{
+		editor.ImportAnimationSequence(SkinEditorPart.Head, poses, SkinEditorGender.Male,
+			new SkinReferenceImage(SkinEditorDocument.CellWidth, SkinEditorDocument.CellHeight,
+				new byte[SkinEditorDocument.CellWidth * SkinEditorDocument.CellHeight * 4]));
+		throw new InvalidOperationException("Animation sequence with wrong dimensions was accepted.");
+	}
+	catch (ArgumentException)
+	{
+	}
+}
+
+void TestEditorAnimationSequenceSharedSlotGuard()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose[] poses = SkinEditorDocument.Poses.Where(pose => pose.State == "body-action").ToArray();
+	int sequenceWidth = poses.Length * SkinEditorDocument.CellWidth;
+	byte[] conflictingPixels = new byte[sequenceWidth * SkinEditorDocument.CellHeight * 4];
+	WriteReferencePixel(conflictingPixels, sequenceWidth, 1, 1, new SkinEditorColor(220, 30, 40, 255));
+	WriteReferencePixel(conflictingPixels, sequenceWidth, SkinEditorDocument.CellWidth + 1, 1, new SkinEditorColor(20, 180, 90, 255));
+	SkinEditorSequenceImportResult conflict = editor.ImportAnimationSequence(SkinEditorPart.Torso, poses, SkinEditorGender.Male,
+		new SkinReferenceImage(sequenceWidth, SkinEditorDocument.CellHeight, conflictingPixels));
+	if (conflict.Status != SkinEditorSequenceImportStatus.SharedSlotConflict || conflict.FirstFrameIndex != 0 ||
+		conflict.ConflictingFrameIndex != 1 || editor.IsDirty)
+		throw new InvalidOperationException("Shared native atlas slots did not reject conflicting sequence frames safely.");
+
+	byte[] identicalPixels = new byte[sequenceWidth * SkinEditorDocument.CellHeight * 4];
+	SkinEditorColor shared = new(90, 120, 230, 255);
+	for (int frame = 0; frame < poses.Length; frame++)
+		WriteReferencePixel(identicalPixels, sequenceWidth, frame * SkinEditorDocument.CellWidth + 3, 4, shared);
+	SkinEditorSequenceImportResult imported = editor.ImportAnimationSequence(SkinEditorPart.Torso, poses, SkinEditorGender.Male,
+		new SkinReferenceImage(sequenceWidth, SkinEditorDocument.CellHeight, identicalPixels));
+	if (imported.Status != SkinEditorSequenceImportStatus.Imported || imported.UniqueSlotCount != 1 ||
+		editor.ReadTargetPixel(SkinEditorPart.Torso, poses[0], SkinEditorGender.Female, 3, 4) != shared)
+		throw new InvalidOperationException("Identical shared-slot sequence frames were not imported or gender-synchronized correctly.");
 }
 
 void TestEditorGenderSynchronization()
@@ -777,6 +975,397 @@ void TestEditorPngEncoding()
 		throw new InvalidOperationException("Editor PNG encoding was not deterministic.");
 	if (!DecodeEditorPngPayload(first, 4, 3).SequenceEqual(rgba))
 		throw new InvalidOperationException("Editor PNG encoding did not preserve RGBA pixels.");
+}
+
+void TestEditorFloodFillConnectivity()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose idle = SkinEditorDocument.Poses[0];
+	SkinEditorColor border = new(12, 30, 80, 255), paint = new(90, 210, 160, 180);
+	editor.BeginStroke(SkinEditorPart.Head, idle, SkinEditorGender.Male);
+	for (int y = 0; y < SkinEditorDocument.CellHeight; y++) editor.ApplyPixel(10, y, border);
+	editor.CommitStroke();
+	int before = editor.UndoStrokeCount;
+	if (!editor.FloodFill(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0, paint) || editor.UndoStrokeCount != before + 1)
+		throw new InvalidOperationException("A complete flood fill must commit as exactly one stroke.");
+	if (editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 9, 55) != paint ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 10, 55) != border ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 11, 55).A != 0 ||
+		editor.ReadTargetPixel(SkinEditorPart.Legs, idle, SkinEditorGender.Male, 0, 0).A != 0 ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, SkinEditorDocument.Poses[1], SkinEditorGender.Male, 0, 0).A != 0)
+		throw new InvalidOperationException("Flood fill crossed a boundary, part or animation cell.");
+	if (!editor.Undo() || editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0).A != 0)
+		throw new InvalidOperationException("Flood fill did not undo atomically.");
+
+	SkinEditorDocument diagonal = CreateEmptyEditor();
+	diagonal.BeginStroke(SkinEditorPart.Head, idle, SkinEditorGender.Male);
+	diagonal.ApplyPixel(1, 0, border); diagonal.ApplyPixel(0, 1, border);
+	diagonal.CommitStroke();
+	diagonal.FloodFill(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0, paint);
+	if (diagonal.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 1, 1).A != 0)
+		throw new InvalidOperationException("Flood fill incorrectly connected diagonal-only neighbors.");
+}
+
+void TestEditorFloodFillTransparency()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose idle = SkinEditorDocument.Poses[0];
+	SkinEditorColor transparentRgb = new(240, 120, 60, 0), paint = new(100, 40, 210, 128);
+	editor.BeginStroke(SkinEditorPart.Head, idle, SkinEditorGender.Male);
+	editor.ApplyPixel(2, 2, transparentRgb);
+	editor.ApplyPixel(3, 2, new SkinEditorColor(1, 2, 3, 0));
+	editor.ApplyPixel(4, 2, new SkinEditorColor(0, 0, 0, 1));
+	editor.CommitStroke();
+	editor.FloodFill(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0, paint);
+	if (editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 2, 2) != paint ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 3, 2) != paint ||
+		editor.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 4, 2).A != 1)
+		throw new InvalidOperationException("Transparent hidden RGB must be ignored, but nonzero alpha must match exactly.");
+
+	SkinEditorDocument exact = CreateEmptyEditor();
+	exact.BeginStroke(SkinEditorPart.Head, idle, SkinEditorGender.Male);
+	exact.ApplyPixel(0, 0, new SkinEditorColor(10, 20, 30, 100));
+	exact.ApplyPixel(1, 0, new SkinEditorColor(10, 20, 30, 101));
+	exact.ApplyPixel(0, 1, new SkinEditorColor(10, 20, 31, 100));
+	exact.CommitStroke();
+	exact.FloodFill(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0, paint);
+	if (exact.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 1, 0).A != 101 ||
+		exact.ReadTargetPixel(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 1).B != 31)
+		throw new InvalidOperationException("Flood fill merged nonidentical visible RGBA colors.");
+}
+
+void TestEditorShapeLineRectangle()
+{
+	var diagonal = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Line, -2, -2, 4, 4, false).ToHashSet();
+	if (!diagonal.SetEquals(Enumerable.Range(0, 5).Select(value => (value, value))))
+		throw new InvalidOperationException("Clipped line omitted its endpoint or changed its slope.");
+	var outline = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Rectangle, 3, 4, 1, 2, false).ToHashSet();
+	var filled = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Rectangle, 3, 4, 1, 2, true).ToHashSet();
+	if (outline.Count != 8 || outline.Contains((2, 3)) || filled.Count != 9 || !filled.Contains((2, 3)))
+		throw new InvalidOperationException("Rectangle outline, solid or reversed bounds were incorrect.");
+	var clipped = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Rectangle, -2, -2, 1, 1, false).ToHashSet();
+	if (!clipped.SetEquals(new[] { (0, 1), (1, 0), (1, 1) }))
+		throw new InvalidOperationException("Rectangle was clamped into a false border instead of cropped.");
+}
+
+void TestEditorEllipseGeometry()
+{
+	foreach ((int width, int height) in new[] { (3, 3), (4, 5), (7, 4), (12, 15) })
+	{
+		var outline = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Ellipse, 5, 7, 5 + width - 1, 7 + height - 1, false).ToHashSet();
+		var filled = SkinEditorDrawing.GetShapePixels(SkinEditorTool.Ellipse, 5, 7, 5 + width - 1, 7 + height - 1, true).ToHashSet();
+		if (outline.Count == 0 || !outline.All(pixel => filled.Contains(pixel)) ||
+			!outline.All(pixel => outline.Contains((10 + width - 1 - pixel.X, pixel.Y)) && outline.Contains((pixel.X, 14 + height - 1 - pixel.Y))))
+			throw new InvalidOperationException("Ellipse was asymmetric or its fill differed from the outline silhouette.");
+	}
+	if (SkinEditorDrawing.GetShapePixels(SkinEditorTool.Ellipse, 9, 10, 9, 10, false).Count != 1 ||
+		SkinEditorDrawing.GetShapePixels(SkinEditorTool.Ellipse, 9, 10, 9, 14, true).Count != 5 ||
+		SkinEditorDrawing.GetShapePixels(SkinEditorTool.Ellipse, 9, 10, 13, 10, false).Count != 5)
+		throw new InvalidOperationException("Degenerate ellipse did not reduce to a pixel or line.");
+}
+
+void TestEditorShapeUndoGender()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose idle = SkinEditorDocument.Poses[0];
+	SkinEditorColor paint = new(24, 210, 190, 160);
+	if (!editor.ApplyShape(SkinEditorPart.Torso, idle, SkinEditorGender.Male, SkinEditorTool.Rectangle, 2, 3, 7, 9, paint, true) ||
+		editor.UndoStrokeCount != 1 || !editor.IsDirty)
+		throw new InvalidOperationException("Solid shape was not one dirty undo operation.");
+	foreach (SkinEditorGender gender in Enum.GetValues<SkinEditorGender>())
+		if (editor.ReadTargetPixel(SkinEditorPart.Torso, idle, gender, 4, 5) != paint)
+			throw new InvalidOperationException("Shape did not synchronize the corresponding gender cell.");
+	if (!editor.Undo() || editor.IsDirty || editor.ReadTargetPixel(SkinEditorPart.Torso, idle, SkinEditorGender.Female, 4, 5).A != 0 ||
+		!editor.Redo() || editor.ReadTargetPixel(SkinEditorPart.Torso, idle, SkinEditorGender.Female, 4, 5) != paint)
+		throw new InvalidOperationException("Shape undo/redo did not atomically preserve both gender cells and dirty state.");
+	if (editor.ReadTargetPixel(SkinEditorPart.FrontArm, idle, SkinEditorGender.Male, 4, 5).A != 0)
+		throw new InvalidOperationException("Shape escaped the selected body part.");
+}
+
+void TestEditorDrawingUnchanged()
+{
+	SkinEditorDocument editor = CreateEmptyEditor();
+	SkinEditorPose idle = SkinEditorDocument.Poses[0];
+	SkinEditorColor paint = new(12, 210, 80, 255);
+	editor.ApplyShape(SkinEditorPart.Head, idle, SkinEditorGender.Male, SkinEditorTool.Line, 0, 0, 2, 2, paint, false);
+	editor.Undo();
+	long revision = editor.ContentRevision;
+	if (editor.FloodFill(SkinEditorPart.Head, idle, SkinEditorGender.Male, 0, 0, new SkinEditorColor(44, 55, 66, 0)) ||
+		editor.ApplyShape(SkinEditorPart.Head, idle, SkinEditorGender.Male, SkinEditorTool.Rectangle, -5, -5, -1, -1, paint, false) ||
+		editor.ApplyShape(SkinEditorPart.Head, idle, SkinEditorGender.Male, SkinEditorTool.Line, 0, 0, 2, 2, SkinEditorColor.Transparent, false) ||
+		editor.UndoStrokeCount != 0 || !editor.CanRedo || editor.ContentRevision != revision)
+		throw new InvalidOperationException("Unchanged fill/shape created history, invalidated redo or changed content revision.");
+	if (!editor.Redo()) throw new InvalidOperationException("Unchanged operations lost redo.");
+	int strokes = editor.UndoStrokeCount;
+	if (editor.ApplyShape(SkinEditorPart.Head, idle, SkinEditorGender.Male, SkinEditorTool.Line, 0, 0, 2, 2, paint, false) || editor.UndoStrokeCount != strokes)
+		throw new InvalidOperationException("Reapplying an identical shape created another undo operation.");
+}
+
+void TestEditorShapeBoundsMatrix()
+{
+	foreach (SkinEditorTool tool in new[] { SkinEditorTool.Line, SkinEditorTool.Rectangle, SkinEditorTool.Ellipse })
+		foreach (bool filled in new[] { false, true })
+			foreach ((int x0, int y0, int x1, int y1) in new[] { (-5, -3, 45, 60), (0, 0, 39, 55), (20, 8, 21, 36), (0, 55, 39, 0), (-2, 30, 8, 40) })
+			{
+				var pixels = SkinEditorDrawing.GetShapePixels(tool, x0, y0, x1, y1, filled);
+				var reversed = SkinEditorDrawing.GetShapePixels(tool, x1, y1, x0, y0, filled);
+				if (pixels.Count != pixels.Distinct().Count() || pixels.Any(pixel => pixel.X < 0 || pixel.X >= 40 || pixel.Y < 0 || pixel.Y >= 56) ||
+					!pixels.ToHashSet().SetEquals(reversed))
+					throw new InvalidOperationException("Shape geometry was duplicated, out of bounds or dependent on drag direction.");
+			}
+}
+
+void TestEditorViewportZoomAnchor()
+{
+	foreach (int oldZoom in new[] { 1, 2, 8, 16, 32 })
+		foreach (int newZoom in new[] { 1, 2, 8, 16, 32 })
+		{
+			const float viewportX = 120.5f, viewportY = 86.25f, width = 740.5f, height = 540.25f;
+			const float mouseX = 580.75f, mouseY = 310.625f, panX = 3.125f, panY = -6.5f;
+			var before = SkinEditorViewport.GetOrigin(viewportX, viewportY, width, height, oldZoom, panX, panY);
+			var newPan = SkinEditorViewport.ZoomAt(viewportX, viewportY, width, height, oldZoom, newZoom, panX, panY, mouseX, mouseY);
+			var after = SkinEditorViewport.GetOrigin(viewportX, viewportY, width, height, newZoom, newPan.PanX, newPan.PanY);
+			if (Math.Abs((mouseX - before.X) / oldZoom - (mouseX - after.X) / newZoom) > 0.0001f ||
+				Math.Abs((mouseY - before.Y) / oldZoom - (mouseY - after.Y) / newZoom) > 0.0001f)
+				throw new InvalidOperationException("Zoom moved the source coordinate beneath the cursor.");
+		}
+}
+
+void TestEditorViewportPanMirror()
+{
+	const float viewportX = 100, viewportY = 60, width = 600, height = 500;
+	const int zoom = 8;
+	const float panX = 2.5f, panY = -3.25f;
+	var origin = SkinEditorViewport.GetOrigin(viewportX, viewportY, width, height, zoom, panX, panY);
+	float mouseX = origin.X + 7.5f * zoom, mouseY = origin.Y + 20.5f * zoom;
+	if (!SkinEditorViewport.TryGetPixel(viewportX, viewportY, width, height, zoom, panX, panY, mouseX, mouseY, false, out int x, out int y) || x != 7 || y != 20 ||
+		!SkinEditorViewport.TryGetPixel(viewportX, viewportY, width, height, zoom, panX, panY, mouseX, mouseY, true, out int mirrorX, out int mirrorY) || mirrorX != 32 || mirrorY != 20)
+		throw new InvalidOperationException("Pan, zoom and mirror did not map the mouse to the same source pixel.");
+	var centered = SkinEditorViewport.GetOrigin(0, 0, 400, 560, 10, 0, 0);
+	if (centered != (0f, 0f)) throw new InvalidOperationException("Canvas was not centered within an exactly matching viewport.");
+}
+
+void TestEditorViewportClipping()
+{
+	var origin = SkinEditorViewport.GetOrigin(0, 0, 800, 800, 8, 0, 0);
+	if (SkinEditorViewport.TryGetPixel(0, 0, 800, 800, 8, 0, 0, origin.X - 0.25f, origin.Y + 4, false, out _, out _) ||
+		SkinEditorViewport.TryGetPixel(0, 0, 800, 800, 8, 0, 0, origin.X + 4, origin.Y - 0.25f, true, out _, out _) ||
+		SkinEditorViewport.TryGetPixel(0, 0, 800, 800, 8, 0, 0, origin.X + 40 * 8, origin.Y + 4, false, out _, out _) ||
+		SkinEditorViewport.TryGetPixel(0, 0, 800, 800, 8, 0, 0, origin.X + 4, origin.Y + 56 * 8, false, out _, out _))
+		throw new InvalidOperationException("Canvas hit test rounded negative coordinates into a pixel or included the far edge.");
+	// The oversized canvas covers this point, but the viewport clips it away.
+	if (SkinEditorViewport.TryGetPixel(100, 100, 100, 100, 16, 0, 0, 99, 150, false, out _, out _) ||
+		SkinEditorViewport.TryGetPixel(100, 100, 100, 100, 16, 0, 0, 200, 150, false, out _, out _) ||
+		!SkinEditorViewport.TryGetPixel(100, 100, 100, 100, 16, 0, 0, 150, 150, false, out int x, out int y) || x != 20 || y != 28)
+		throw new InvalidOperationException("Canvas hit test ignored viewport clipping.");
+}
+
+void TestEditorWorkspaceLayout()
+{
+	foreach (float width in new[] { 0f, 1f, 80f, 200f, 299f, 300f, 420f, 640f, 960f, 1280f, 1920f, 3440f })
+		foreach ((float color, float frame) in new[] { (220f, 252f), (140f, 180f), (2000f, 2000f), (800f, 10f) })
+		{
+			SkinEditorWorkspaceLayoutResult layout = SkinEditorWorkspaceLayout.Calculate(width, color, frame);
+			float[] values = { layout.RailWidth, layout.ColorX, layout.ColorWidth, layout.CanvasX, layout.CanvasWidth,
+				layout.FrameX, layout.FrameWidth, layout.LeftSplitterX, layout.RightSplitterX, layout.Gap };
+			if (values.Any(value => !float.IsFinite(value) || value < -0.001f || value > width + 0.001f) ||
+				layout.RailWidth > layout.ColorX + 0.001f || layout.ColorX + layout.ColorWidth > layout.LeftSplitterX + 0.001f ||
+				layout.LeftSplitterX + layout.Gap > layout.CanvasX + 0.001f || layout.CanvasX + layout.CanvasWidth > layout.RightSplitterX + 0.001f ||
+				layout.RightSplitterX + layout.Gap > layout.FrameX + 0.001f || layout.FrameX + layout.FrameWidth > width + 0.001f ||
+				layout.CanvasWidth + 0.001f < Math.Min(180, width * 0.3f))
+				throw new InvalidOperationException($"Workspace layout overlaps or escapes its {width}px available width.");
+		}
+	var broad = SkinEditorWorkspaceLayout.Calculate(1280, 220, 252);
+	if (broad.RailWidth != 60 || broad.Gap != 8 || broad.ColorWidth != 220 || broad.FrameWidth != 252 || broad.CanvasWidth < 700)
+		throw new InvalidOperationException("Normal-size workspace failed to preserve requested panels and broad canvas.");
+	var compact = SkinEditorWorkspaceLayout.Calculate(1280, 220, 180);
+	var previous = SkinEditorWorkspaceLayout.Calculate(1280, 220, 200);
+	if (compact.FrameWidth != 180 || compact.ColorWidth != 220 ||
+		compact.CanvasWidth != previous.CanvasWidth + 20 || compact.CanvasWidth != broad.CanvasWidth + 72 ||
+		compact.CanvasX + compact.CanvasWidth > compact.FrameX || compact.FrameX + compact.FrameWidth > 1280)
+		throw new InvalidOperationException("Compact frame panel failed to return its saved width to a non-overlapping canvas.");
+	var narrow = SkinEditorWorkspaceLayout.Calculate(420, 220, 252);
+	if (narrow.ColorWidth >= 140 || narrow.FrameWidth >= 180 || Math.Abs(narrow.ColorWidth / narrow.FrameWidth - 140f / 180f) > 0.0001f)
+		throw new InvalidOperationException("Narrow workspace did not proportionally shrink both sidebar allocations.");
+}
+
+void TestEditorWorkspaceInvalidSizing()
+{
+	var expected = SkinEditorWorkspaceLayout.Calculate(1280, 220, 180);
+	foreach (float invalid in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+	{
+		if (SkinEditorWorkspaceLayout.Calculate(1280, invalid, invalid) != expected)
+			throw new InvalidOperationException("Invalid saved panel sizes did not use finite defaults.");
+		var invalidWindow = SkinEditorWorkspaceLayout.Calculate(invalid, 220, 252);
+		if (invalidWindow != default)
+			throw new InvalidOperationException("Invalid window width did not produce an empty bounded layout.");
+	}
+	if (SkinEditorWorkspaceLayout.Calculate(-50, -10, -20) != default)
+		throw new InvalidOperationException("Negative workspace dimensions produced out-of-bounds panels.");
+}
+
+void TestEditorLegacyNumericSettings()
+{
+	JsonSerializerOptions options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	(int Number, SkinEditorTool Tool)[] tools =
+	{
+		(0, SkinEditorTool.Pencil), (1, SkinEditorTool.Eraser), (2, SkinEditorTool.Eyedropper),
+		(3, SkinEditorTool.RectangleMove), (4, SkinEditorTool.RectangleCopy)
+	};
+	(int Number, SkinEditorPart Part)[] parts =
+	{
+		(0, SkinEditorPart.Head), (1, SkinEditorPart.Torso), (2, SkinEditorPart.FrontShoulder),
+		(3, SkinEditorPart.FrontArm), (4, SkinEditorPart.BackShoulder), (5, SkinEditorPart.BackArm),
+		(6, SkinEditorPart.Legs)
+	};
+	foreach (var tool in tools)
+		foreach (var part in parts)
+		{
+			string oldJson = $"{{\"tool\":{tool.Number},\"part\":{part.Number}}}";
+			SkinEditorSettings settings = JsonSerializer.Deserialize<SkinEditorSettings>(oldJson, options)
+				?? throw new InvalidOperationException("Legacy numeric editor settings could not be loaded.");
+			settings.UpgradeLayout();
+			if (settings.Tool != tool.Tool || settings.Part != part.Part)
+				throw new InvalidOperationException($"Legacy tool {tool.Number} or part {part.Number} changed meaning after load or migration.");
+			using JsonDocument saved = JsonDocument.Parse(JsonSerializer.Serialize(settings, options));
+			if (saved.RootElement.GetProperty("tool").GetInt32() != tool.Number ||
+				saved.RootElement.GetProperty("part").GetInt32() != part.Number)
+				throw new InvalidOperationException("Saving legacy editor settings changed their numeric tool or part contract.");
+		}
+}
+
+void TestEditorLegacyLayoutMigration()
+{
+	JsonSerializerOptions options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	SkinEditorSettings legacy = JsonSerializer.Deserialize<SkinEditorSettings>("""
+		{
+			"framePanelWidth": 367,
+			"previewX": 0.17, "previewY": 0.33,
+			"previewWidth": 613, "previewHeight": 517,
+			"previewScale": 5, "previewMinimized": true,
+			"partWindowX": 0.81, "partWindowY": 0.92,
+			"partWindowWidth": 731, "partWindowHeight": 625,
+			"partWindowMinimized": true
+		}
+		""", options) ?? throw new InvalidOperationException("Legacy editor settings could not be deserialized.");
+	if (legacy.LayoutRevision != 0)
+		throw new InvalidOperationException("Missing layout revision must identify legacy JSON instead of skipping its migration.");
+	legacy.UpgradeLayout();
+	SkinEditorSettings fresh = SkinEditorSettings.CreateDefault();
+	foreach (SkinEditorSettings settings in new[] { legacy, fresh })
+		if (settings.LayoutRevision != SkinEditorSettings.CurrentLayoutRevision || settings.FramePanelWidth != 180 ||
+			settings.PreviewX != 1 || settings.PreviewY != 1 || settings.PreviewWidth != 140 || settings.PreviewHeight != 144 ||
+			settings.PreviewScale != 2 || settings.PreviewMinimized || settings.PartWindowX != 0 || settings.PartWindowY != 0 ||
+			settings.PartWindowWidth != 168 || settings.PartWindowHeight != 222 || settings.PartWindowMinimized)
+			throw new InvalidOperationException("Legacy custom or fresh layout failed to use compact default dimensions and opposite corners.");
+}
+
+void TestEditorCurrentLayoutPersistence()
+{
+	SkinEditorSettings customized = SkinEditorSettings.CreateDefault();
+	if (customized.LayoutRevision != SkinEditorSettings.CurrentLayoutRevision)
+		throw new InvalidOperationException("Fresh settings must be stamped before their first saved user customization.");
+	customized.FramePanelWidth = 341;
+	customized.PreviewX = 0.23f; customized.PreviewY = 0.67f;
+	customized.PreviewWidth = 301; customized.PreviewHeight = 269;
+	customized.PreviewScale = 3.5f; customized.PreviewMinimized = true;
+	customized.PartWindowX = 0.49f; customized.PartWindowY = 0.72f;
+	customized.PartWindowWidth = 287; customized.PartWindowHeight = 383; customized.PartWindowMinimized = true;
+	JsonSerializerOptions options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	string saved = JsonSerializer.Serialize(customized, options);
+	SkinEditorSettings loaded = JsonSerializer.Deserialize<SkinEditorSettings>(saved, options)
+		?? throw new InvalidOperationException("Current editor settings could not be deserialized.");
+	loaded.UpgradeLayout();
+	loaded.UpgradeLayout();
+	if (JsonSerializer.Serialize(loaded, options) != saved)
+		throw new InvalidOperationException("Current saved layout customization was reset by an already-applied migration.");
+}
+
+void TestEditorLayoutMigrationPreservesPreferences()
+{
+	SkinEditorSettings legacy = new()
+	{
+		PoseIndex = 8, Part = SkinEditorPart.BackArm, Gender = SkinEditorGender.Female, Tool = SkinEditorTool.RectangleCopy,
+		Zoom = 17, CanvasPanX = -128.5f, CanvasPanY = 249.5f, ShapeFilled = true, ColorPanelWidth = 290,
+		ShowGrid = false, ShowBackground = false, MirrorPreview = true, OnlySelectedPart = false, HighlightSelectedPart = false,
+		Color = new SkinEditorColor(9, 23, 170, 83), ReferenceExpanded = true, ReferenceVisible = false, ReferenceOpacity = 73
+	};
+	SkinReferenceFrameSettings reference = new() { OffsetX = -13, OffsetY = 21, Mirror = true, Visible = false };
+	legacy.ReferenceFrames.Add(reference);
+	legacy.UpgradeLayout();
+	if (legacy.PoseIndex != 8 || legacy.Part != SkinEditorPart.BackArm || legacy.Gender != SkinEditorGender.Female ||
+		legacy.Tool != SkinEditorTool.RectangleCopy || legacy.Zoom != 17 || legacy.CanvasPanX != -128.5f || legacy.CanvasPanY != 249.5f ||
+		!legacy.ShapeFilled || legacy.ColorPanelWidth != 290 || legacy.ShowGrid || legacy.ShowBackground || !legacy.MirrorPreview ||
+		legacy.OnlySelectedPart || legacy.HighlightSelectedPart || legacy.Color != new SkinEditorColor(9, 23, 170, 83) ||
+		!legacy.ReferenceExpanded || legacy.ReferenceVisible || legacy.ReferenceOpacity != 73 || legacy.ReferenceFrames.Count != 1 ||
+		!ReferenceEquals(legacy.ReferenceFrames[0], reference) || reference.OffsetX != -13 || reference.OffsetY != 21 || !reference.Mirror || reference.Visible)
+		throw new InvalidOperationException("Layout migration modified non-layout authoring preferences or reference-image placement.");
+}
+
+void TestEditorPartLayout()
+{
+	SkinEditorPart[] parts = Enum.GetValues<SkinEditorPart>();
+	if (parts.Length != 7)
+		throw new InvalidOperationException("The anatomical selector contract expects seven editor parts.");
+	foreach (bool mirrored in new[] { false, true })
+	{
+		IReadOnlyList<SkinEditorPartCell> cells = SkinEditorPartLayout.GetCells(mirrored);
+		if (cells.Count != 7 || parts.Any(part => cells.Count(cell => cell.Part == part) != 1) ||
+			cells.Select(cell => (cell.Column, cell.Row)).Distinct().Count() != cells.Count)
+			throw new InvalidOperationException("Part selector omitted or duplicated a part, or assigned conflicting cells.");
+		SkinEditorPartCell[] bottom = cells.Where(cell => cell.Row == cells.Max(entry => entry.Row)).ToArray();
+		if (bottom.Length != 1 || bottom[0] != new SkinEditorPartCell(SkinEditorPart.Legs, 1, 3, "legs", "腿部"))
+			throw new InvalidOperationException("Part selector must have exactly one centered bottom shoe for the legs slot.");
+	}
+	var expected = new Dictionary<SkinEditorPart, (int Column, int Row)>
+	{
+		[SkinEditorPart.Head] = (1, 0),
+		[SkinEditorPart.BackShoulder] = (0, 1),
+		[SkinEditorPart.Torso] = (1, 1),
+		[SkinEditorPart.FrontShoulder] = (2, 1),
+		[SkinEditorPart.BackArm] = (0, 2),
+		[SkinEditorPart.FrontArm] = (2, 2),
+		[SkinEditorPart.Legs] = (1, 3)
+	};
+	if (SkinEditorPartLayout.GetCells(false).Any(cell => expected[cell.Part] != (cell.Column, cell.Row)))
+		throw new InvalidOperationException("Default part selector does not match the facing-right anatomical map.");
+}
+
+void TestEditorPartLayoutMirror()
+{
+	IReadOnlyList<SkinEditorPartCell> facingRight = SkinEditorPartLayout.GetCells(false);
+	IReadOnlyList<SkinEditorPartCell> facingLeft = SkinEditorPartLayout.GetCells(true);
+	foreach (SkinEditorPartCell original in facingRight)
+	{
+		SkinEditorPartCell mirrored = facingLeft.Single(cell => cell.Part == original.Part);
+		bool sidePart = original.Part is SkinEditorPart.FrontShoulder or SkinEditorPart.BackShoulder or
+			SkinEditorPart.FrontArm or SkinEditorPart.BackArm;
+		if (mirrored.Column != (sidePart ? 2 - original.Column : original.Column) || mirrored.Row != original.Row)
+			throw new InvalidOperationException("Mirroring must swap front/back shoulder and arm columns without moving center parts.");
+	}
+}
+
+void TestEditorPartLayoutPresentation()
+{
+	var expected = new Dictionary<(int Column, int Row), (string Icon, string Label)>
+	{
+		[(1, 0)] = ("head", "头部"),
+		[(0, 1)] = ("shoulder-front", "左肩"),
+		[(1, 1)] = ("torso", "身体"),
+		[(2, 1)] = ("shoulder-back", "右肩"),
+		[(0, 2)] = ("arm-front", "左手"),
+		[(2, 2)] = ("arm-back", "右手"),
+		[(1, 3)] = ("legs", "腿部")
+	};
+	foreach (bool mirrored in new[] { false, true })
+	{
+		IReadOnlyList<SkinEditorPartCell> cells = SkinEditorPartLayout.GetCells(mirrored);
+		if (!ReferenceEquals(cells, SkinEditorPartLayout.GetCells(mirrored)))
+			throw new InvalidOperationException("Part selector layout should reuse its cached cell collection.");
+		if (cells.Any(cell => !expected.TryGetValue((cell.Column, cell.Row), out var presentation) ||
+			presentation != (cell.Icon, cell.Label)))
+			throw new InvalidOperationException("Part selector icons and left/right labels must stay anchored to their screen positions.");
+	}
 }
 
 SkinEditorDocument CreateEmptyEditor()

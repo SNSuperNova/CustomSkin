@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: Открыть менеджер скино
 
 Commands: {
 	Description: Открывает менеджер CustomSkin или перезагружает сетевые скины.
-	Usage: Использование: /cskin или /cskin reload
+	Usage: Использование: /cskin или /cskinreload
 }
 
 Network: {
 	ReloadStarted: Запрошена повторная синхронизация сетевых скинов. Облики других игроков вернутся после проверки.
-	ReloadUnavailable: /cskin reload можно использовать только после входа в сетевой мир.
-	ReloadHint: Используйте /cskin reload для ручной синхронизации.
+	ReloadUnavailable: /cskinreload можно использовать только после входа в сетевой мир.
+	ReloadHint: Используйте /cskinreload для ручной синхронизации.
 	ServerRejected: Сервер отклонил передачу скина или его проверка не удалась.
 	UploadTimeout: Истекло время загрузки выбранного скина на сервер.
 	DownloadTimeout: Истекло время скачивания скина другого игрока.
@@ -108,7 +108,7 @@ UI: {
 	OpenPixelEditor: Пиксельный редактор
 	PixelEditorTitle: Пиксельный редактор CustomSkin · {0}
 	// PixelEditorHeading: CustomSkin Pixel Editor ·
-	// EditorProjectNameHint: Skin name
+	EditorProjectNameHint: Название скина
 	// EditorProjectRenamed: Skin name changed to: {0}
 	// EditorProjectRenameFailed: Could not change the name: {0}
 	EditorHint: Выберите позу и часть, затем рисуйте пиксели на собранном персонаже. Колесо меняет масштаб; Ctrl+Z/Y отменяет/повторяет; Ctrl+S сохраняет.
@@ -122,8 +122,14 @@ UI: {
 	EditorGrid: Пиксельная сетка
 	// EditorHideBackground: Hide BG
 	// EditorZoomHint: Scroll to zoom canvas
-	// EditorCopyPrevious: Copy to Previous
-	// EditorCopyNext: Copy to Next
+	EditorCopyPrevious: Копировать в предыдущий
+	EditorCopyNext: Копировать в следующий
+	// EditorImportSequence: Import Sequence {0}x{1}
+	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
+	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
+	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.
 	// EditorPreviousFrame: previous
 	// EditorNextFrame: next
 	// EditorCopyUnavailable: The current animation group has no {0} frame to copy to.
@@ -160,8 +166,8 @@ UI: {
 	EditorReferenceDialogTitle: Выберите статическое PNG-изображение референса
 	EditorReferenceReload: Перезагрузить PNG
 	EditorReferenceVisible: Показать референс
-	// EditorSelectionConfirm: Confirm Selection
-	// EditorSelectionCancel: Cancel Selection
+	EditorSelectionConfirm: Подтвердить выделение
+	EditorSelectionCancel: Отменить выделение
 	// EditorSelectionReady: Selection is floating above the canvas. Switch frames or reposition it, then press Enter or Confirm Selection; press Esc to cancel.
 	// EditorSelectionResolveFirst: Confirm or cancel the floating selection first.
 	// EditorSelectionCommitted: The floating selection was applied as one undoable edit.
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: влево
 	EditorRight: вправо
 
+	EditorWorkspace: {
+		Outline: Контур
+		Solid: Заливка
+		Actions: Действия
+		Frames: Кадры
+		CommonColors: Основные цвета
+		FixedPalette: Готовая палитра
+		FreeColor: Выбор цвета
+		Reference: Референс
+		PreviewTitle: Просмотр анимации
+		PartsTitle: Части тела
+		ResizePanels: Перетащите, чтобы изменить ширину панели
+		WindowHint: Перетащите заголовок для перемещения; нажмите − для сворачивания; тяните правый нижний угол для изменения размера
+		MirrorCanvas: Отразить холст
+		OnlySelectedPart: Показать только выбранную часть
+		Checkerboard: Шахматный фон прозрачности
+		FitCanvas: Вписать и центрировать холст
+		ShowReferenceAllFrames: Показать референс (все кадры)
+		SelectionConfirm: Подтвердить выделение (Enter)
+		SelectionCancel: Отменить выделение (Esc)
+		SaveProject: Сохранить проект (Ctrl+S)
+		ReloadProject: Перезагрузить проект
+		BackToCreator: Вернуться к созданию скинов
+		ImportSequence: Импорт последовательности
+		LeftShoulder: Левое плечо
+		RightShoulder: Правое плечо
+		LeftHand: Левая кисть
+		RightHand: Правая кисть
+		Body: Тело
+		Shortcuts: "[c/70DCD8:Колесо] Масштаб  [c/70DCD8:Пробел+Перетаскивание/Средняя кнопка] Сдвиг холста  [c/70DCD8:Стрелки/Стрелки+Shift] Сдвиг референса/выделения  [c/F4CD78:Shift] Ограничить форму  [c/A5E5B3:Enter/Esc] Подтвердить/Отменить выделение  [c/99BDF6:Ctrl+Z/Y] Отмена/Повтор  [c/99BDF6:Ctrl+S] Сохранить"
+	}
+
 	EditorParts: {
 		Head: Голова
 		Torso: Туловище
@@ -205,8 +243,12 @@ UI: {
 		Pencil: Карандаш
 		Eraser: Ластик
 		Eyedropper: Пипетка
-		// RectangleMove: Rectangle Move
-		// RectangleCopy: Rectangle Copy
+		RectangleMove: Переместить выделение
+		RectangleCopy: Копировать выделение
+		FloodFill: Заливка
+		Line: Линия
+		Rectangle: Прямоугольник
+		Ellipse: Эллипс
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: Импорт завершён: новых — {0}, уже установлено — {1}.
 	ExampleReady: Встроенный пример импортирован и выбран.
 	OperationFailed: Операция не удалась. Код: {0}  Подробности: {1}
+
+	EditorWeaponFrames: {
+		// None: Retracted
+		// Quarter: Quarter Reach
+		// ThreeQuarters: Three-Quarter Reach
+		// Full: Full Reach
+	}
+
+	// EditorUnsavedCloseBlocked: Unsaved changes are present. Save them before closing the editor.
+	// EditorActionPreviewWeapon: Action Preview (1x): {0} · vanilla weapon grip
+	// EditorActionPreview: Action Preview (1x): {0}
+	// EditorSectionReference: Reference Image
+	// EditorSectionColors: Colors
+	// EditorSectionTools: Drawing Tools
+	// EditorSectionPartCanvas: Part & Canvas
+	// EditorSectionAnimation: Animation & Frames
+	EditorHighlightPart: Подсветить часть
 }
 
 Errors: {

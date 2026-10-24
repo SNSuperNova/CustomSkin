@@ -16,6 +16,7 @@ namespace customskin.Common.Skins
 		private readonly Dictionary<string, TextureSet> characterPreviews = new(StringComparer.Ordinal);
 		private readonly HashSet<string> failedCharacterPreviews = new(StringComparer.Ordinal);
 		private TextureSet? creatorPreview;
+		private TextureSet? editorPreview;
 		private ulong lastCharacterPreviewLoadTick = ulong.MaxValue;
 
 		public sealed class TextureSet : IDisposable
@@ -108,6 +109,32 @@ namespace customskin.Common.Skins
 		{
 			TextureSet? previous = creatorPreview;
 			creatorPreview = null;
+			previous?.Dispose();
+		}
+
+		public TextureSet? GetEditorPreview(string key)
+			=> editorPreview?.Hash == key ? editorPreview : null;
+
+		public void SetEditorPreview(string key, byte[] headBytes, byte[] bodyBytes, byte[] legsBytes)
+		{
+			if (editorPreview?.Hash != key)
+			{
+				TextureSet next = CreateTextureSet(key, headBytes, bodyBytes, legsBytes);
+				TextureSet? previous = editorPreview;
+				editorPreview = next;
+				previous?.Dispose();
+				return;
+			}
+
+			editorPreview.Head.SetData(ToColors(headBytes, 40, 1120));
+			editorPreview.Body.SetData(ToColors(bodyBytes, 360, 224));
+			editorPreview.Legs.SetData(ToColors(legsBytes, 40, 1120));
+		}
+
+		public void ClearEditorPreview()
+		{
+			TextureSet? previous = editorPreview;
+			editorPreview = null;
 			previous?.Dispose();
 		}
 
@@ -208,6 +235,7 @@ namespace customskin.Common.Skins
 			{
 				ClearCharacterPreviews();
 				ClearCreatorPreview();
+				ClearEditorPreview();
 			});
 		}
 
@@ -222,6 +250,7 @@ namespace customskin.Common.Skins
 				ClearRemotePlayers();
 				ClearCharacterPreviews();
 				ClearCreatorPreview();
+				ClearEditorPreview();
 			}).GetAwaiter().GetResult();
 		}
 
@@ -275,13 +304,7 @@ namespace customskin.Common.Skins
 
 		private Texture2D LoadTexture(byte[] bytes, int width, int height)
 		{
-			int expectedBytes = checked(width * height * 4);
-			if (bytes.Length != expectedBytes)
-				throw new SkinPackageException("repository.texture", "RGBA texture data has an invalid length.");
-
-			Color[] pixels = new Color[checked(width * height)];
-			for (int pixel = 0, input = 0; pixel < pixels.Length; pixel++, input += 4)
-				pixels[pixel] = new Color(bytes[input], bytes[input + 1], bytes[input + 2], bytes[input + 3]);
+			Color[] pixels = ToColors(bytes, width, height);
 
 			Texture2D texture = new(Main.instance.GraphicsDevice, width, height);
 			CreatedTextureCount++;
@@ -295,6 +318,18 @@ namespace customskin.Common.Skins
 				DisposeTexture(texture);
 				throw;
 			}
+		}
+
+		private static Color[] ToColors(byte[] bytes, int width, int height)
+		{
+			int expectedBytes = checked(width * height * 4);
+			if (bytes.Length != expectedBytes)
+				throw new SkinPackageException("repository.texture", "RGBA texture data has an invalid length.");
+
+			Color[] pixels = new Color[checked(width * height)];
+			for (int pixel = 0, input = 0; pixel < pixels.Length; pixel++, input += 4)
+				pixels[pixel] = new Color(bytes[input], bytes[input + 1], bytes[input + 2], bytes[input + 3]);
+			return pixels;
 		}
 
 		private void DisposeTexture(Texture2D texture)

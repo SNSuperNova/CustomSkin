@@ -12,7 +12,7 @@ namespace customskin.Content.Commands
 	{
 		public override CommandType Type => CommandType.Chat;
 		public override string Command => "cskin";
-		public override string Usage => "/cskin [reload]";
+		public override string Usage => "/cskin";
 		public override string Description => Language.GetTextValue("Mods.customskin.Commands.Description");
 
 		public override void Action(CommandCaller caller, string input, string[] args)

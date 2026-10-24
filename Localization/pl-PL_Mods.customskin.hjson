@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: Otwórz menedżer skórek
 
 Commands: {
 	Description: Otwiera menedżer CustomSkin lub ponownie wczytuje skórki wieloosobowe.
-	Usage: Użycie: /cskin lub /cskin reload
+	Usage: Użycie: /cskin lub /cskinreload
 }
 
 Network: {
 	ReloadStarted: Zażądano ponownej synchronizacji skórek wieloosobowych. Zdalny wygląd wróci po weryfikacji.
-	ReloadUnavailable: /cskin reload można użyć dopiero po wejściu do świata wieloosobowego.
-	ReloadHint: Użyj /cskin reload, aby zsynchronizować ręcznie.
+	ReloadUnavailable: /cskinreload można użyć dopiero po wejściu do świata wieloosobowego.
+	ReloadHint: Użyj /cskinreload, aby zsynchronizować ręcznie.
 	ServerRejected: Serwer odrzucił przesyłanie skórki lub jej weryfikacja nie powiodła się.
 	UploadTimeout: Upłynął limit czasu wysyłania wybranej skórki na serwer.
 	DownloadTimeout: Upłynął limit czasu pobierania skórki innego gracza.
@@ -108,7 +108,7 @@ UI: {
 	OpenPixelEditor: Edytor pikseli
 	PixelEditorTitle: Edytor pikseli CustomSkin · {0}
 	// PixelEditorHeading: CustomSkin Pixel Editor ·
-	// EditorProjectNameHint: Skin name
+	EditorProjectNameHint: Nazwa skórki
 	// EditorProjectRenamed: Skin name changed to: {0}
 	// EditorProjectRenameFailed: Could not change the name: {0}
 	EditorHint: Wybierz pozę i część, a następnie rysuj piksele na złożonej postaci. Kółko zmienia powiększenie; Ctrl+Z/Y cofa/ponawia; Ctrl+S zapisuje.
@@ -122,8 +122,14 @@ UI: {
 	EditorGrid: Siatka pikseli
 	// EditorHideBackground: Hide BG
 	// EditorZoomHint: Scroll to zoom canvas
-	// EditorCopyPrevious: Copy to Previous
-	// EditorCopyNext: Copy to Next
+	EditorCopyPrevious: Kopiuj do poprzedniej
+	EditorCopyNext: Kopiuj do następnej
+	// EditorImportSequence: Import Sequence {0}x{1}
+	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
+	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
+	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.
 	// EditorPreviousFrame: previous
 	// EditorNextFrame: next
 	// EditorCopyUnavailable: The current animation group has no {0} frame to copy to.
@@ -160,8 +166,8 @@ UI: {
 	EditorReferenceDialogTitle: Wybierz statyczny obraz odniesienia PNG
 	EditorReferenceReload: Wczytaj PNG ponownie
 	EditorReferenceVisible: Pokaż odniesienie
-	// EditorSelectionConfirm: Confirm Selection
-	// EditorSelectionCancel: Cancel Selection
+	EditorSelectionConfirm: Zatwierdź zaznaczenie
+	EditorSelectionCancel: Anuluj zaznaczenie
 	// EditorSelectionReady: Selection is floating above the canvas. Switch frames or reposition it, then press Enter or Confirm Selection; press Esc to cancel.
 	// EditorSelectionResolveFirst: Confirm or cancel the floating selection first.
 	// EditorSelectionCommitted: The floating selection was applied as one undoable edit.
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: lewo
 	EditorRight: prawo
 
+	EditorWorkspace: {
+		Outline: Kontur
+		Solid: Wypełnienie
+		Actions: Akcje
+		Frames: Klatki
+		CommonColors: Używane kolory
+		FixedPalette: Stała paleta
+		FreeColor: Wybór koloru
+		Reference: Obraz wzorcowy
+		PreviewTitle: Podgląd animacji
+		PartsTitle: Części ciała
+		ResizePanels: Przeciągnij, aby zmienić szerokość panelu
+		WindowHint: Przeciągnij tytuł, aby przesunąć; kliknij −, aby zwinąć; przeciągnij prawy dolny róg, aby zmienić rozmiar
+		MirrorCanvas: Odbij płótno
+		OnlySelectedPart: Pokaż tylko wybraną część
+		Checkerboard: Szachownica przezroczystości
+		FitCanvas: Dopasuj i wyśrodkuj płótno
+		ShowReferenceAllFrames: Pokaż wzorzec (wszystkie klatki)
+		SelectionConfirm: Zatwierdź zaznaczenie (Enter)
+		SelectionCancel: Anuluj zaznaczenie (Esc)
+		SaveProject: Zapisz projekt (Ctrl+S)
+		ReloadProject: Wczytaj projekt ponownie
+		BackToCreator: Wróć do kreatora skórek
+		ImportSequence: Importuj sekwencję
+		LeftShoulder: Lewy bark
+		RightShoulder: Prawy bark
+		LeftHand: Lewa dłoń
+		RightHand: Prawa dłoń
+		Body: Tułów
+		Shortcuts: "[c/70DCD8:Kółko] Zoom  [c/70DCD8:Spacja+Przeciąganie/Środkowy przycisk] Przesuwanie płótna  [c/70DCD8:Strzałki/Strzałki+Shift] Przesuwanie wzorca/zaznaczenia  [c/F4CD78:Shift] Ogranicz kształt  [c/A5E5B3:Enter/Esc] Zatwierdź/Anuluj zaznaczenie  [c/99BDF6:Ctrl+Z/Y] Cofnij/Ponów  [c/99BDF6:Ctrl+S] Zapisz"
+	}
+
 	EditorParts: {
 		Head: Głowa
 		Torso: Tułów
@@ -205,8 +243,12 @@ UI: {
 		Pencil: Ołówek
 		Eraser: Gumka
 		Eyedropper: Pipeta
-		// RectangleMove: Rectangle Move
-		// RectangleCopy: Rectangle Copy
+		RectangleMove: Przesuwanie zaznaczenia
+		RectangleCopy: Kopiowanie zaznaczenia
+		FloodFill: Wypełnienie
+		Line: Linia
+		Rectangle: Prostokąt
+		Ellipse: Elipsa
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: Import zakończony: {0} nowych, {1} już zainstalowanych.
 	ExampleReady: Wbudowany przykład zaimportowano i wybrano.
 	OperationFailed: Operacja nie powiodła się. Kod: {0}  Szczegóły: {1}
+
+	EditorWeaponFrames: {
+		// None: Retracted
+		// Quarter: Quarter Reach
+		// ThreeQuarters: Three-Quarter Reach
+		// Full: Full Reach
+	}
+
+	// EditorUnsavedCloseBlocked: Unsaved changes are present. Save them before closing the editor.
+	// EditorActionPreviewWeapon: Action Preview (1x): {0} · vanilla weapon grip
+	// EditorActionPreview: Action Preview (1x): {0}
+	// EditorSectionReference: Reference Image
+	// EditorSectionColors: Colors
+	// EditorSectionTools: Drawing Tools
+	// EditorSectionPartCanvas: Part & Canvas
+	// EditorSectionAnimation: Animation & Frames
+	EditorHighlightPart: Podświetl część
 }
 
 Errors: {

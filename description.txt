@@ -1,31 +1,105 @@
-CustomSkin 自定义皮肤
+[c/F3C969:CustomSkin｜自定义人物皮肤]
 
-作者：疾风
+作者：疾风（Hayate）
 
-导入并使用数据型泰拉瑞亚人形皮肤包，同时保留原版动画、武器及大部分 Mod 武器的绘制兼容性。
+本次更新：优化皮肤画板 UI，新增一键填充、直线、矩形和椭圆工具。
 
-主要功能：
-- 严格校验 .cskin 皮肤包
-- 替换头部、身体、手臂和腿部外观
+面向 tModLoader 的原版比例人形外观模组。支持导入、制作和使用自定义皮肤，替换头部、躯干、前后手臂与腿部，同时沿用原版动画和武器绘制框架。
+
+安装并启用 CustomSkin 的联机玩家可以直接看到彼此正在使用的皮肤，无需手动安装对方的皮肤包。
+
+[c/65D6A6:主要功能]
+
+- 导入、校验和使用标准 .cskin 分享包
 - 本地皮肤库、动画预览、角色独立选择与可恢复删除
-- 联机进入世界后异步获取并显示其他玩家的皮肤
-- [c/65D6A6:游戏内皮肤制作画板]及分享包导出
-- 静态 PNG 参考图透明预览、逐动作帧定位、描图及选中部位写入
+- 兼容原版武器及大部分遵循原版绘制框架的 Mod 武器
+- 可关闭全部远端皮肤，或按玩家名称屏蔽
+- 内置皮肤工程与游戏内像素画板，可按动画组、帧和部位编辑
+- 支持调色板、自由选色、吸管、橡皮、一键填充、直线、矩形、椭圆及矩形移动与复制
+- 支持静态 PNG 参考图描图及选中部位写入
+- 支持向当前动画组和部位导入横向序列帧 PNG
+- 支持导出 .cskin 分享包，无需安装 Python 或 Agent 环境
 
-在世界中使用[c/F3C969:快捷键 K]或输入[c/70B8FF:命令 /cskin]打开皮肤管理器。
+[c/65D6A6:如何使用]
 
-CustomSkin
+- 进入世界后按 [c/F3C969:K] 打开皮肤管理器；快捷键可在按键设置中修改
+- 也可以输入 [c/70B8FF:/cskin]
+- 联机皮肤未显示或同步异常时，输入 [c/FFB347:/cskinreload]
+- “导入皮肤”用于选择他人分享的 .cskin 文件
+- “制作皮肤”用于创建模板、打开画板、保存工程和导出分享包
+
+[c/65D6A6:序列帧导入]
+
+先在画板中选择动画组和部位，再点击“导入序列帧”。图片必须横向排列：单帧 40×56，宽度＝帧数×40，高度＝56。导入器会自动拆帧，并检查共用原生贴图格的帧是否冲突。
+
+[c/65D6A6:联机与隐私]
+
+联机获取的其他玩家皮肤只用于显示，不会加入本地皮肤库，也不能直接选用。只有作者主动分享 .cskin 文件后才能导入使用。该设计不提供数字版权管理或绝对防泄露保证。
+
+[c/65D6A6:兼容范围]
+
+- 当前支持泰拉瑞亚原版比例的 1× 人形皮肤
+- 暂不支持非人形、任意骨骼动画和高分辨率皮肤
+- 完全重写玩家绘制、身体结构或特殊变身的 Mod 可能不兼容
+- 联机双方均需安装并启用 CustomSkin
+
+[c/65D6A6:创作与反馈]
+
+.cskin 是经过严格校验的数据型皮肤包。公开作品时建议注明是否允许转载、修改和二次发布。
+
+反馈请附上 tModLoader 与 CustomSkin 版本、复现步骤、截图和相关日志。
+QQ 讨论群：[c/F3C969:1071097083]
+联系邮箱：[c/70B8FF:853025871@qq.com]
+
+[c/F3C969:CustomSkin] | Custom Player Skins
 
 Author: Hayate
 
-Import and use data-only Terraria humanoid skin packages while preserving native animation, weapon rendering, and compatibility with most modded weapons.
+Latest update: Improved the pixel editor UI and added flood fill, line, rectangle, and ellipse tools.
 
-Main features:
-- Strict .cskin package validation
-- Head, body, arm, and leg appearance replacement
-- Local skin library, animated preview, per-character selection, and recoverable deletion
-- Asynchronous multiplayer skin transfer after entering a world
-- [c/65D6A6:In-game skin canvas] and share-package export
-- Static PNG reference overlay, per-pose positioning, tracing, and selected-part pixel transfer
+A native-scale humanoid appearance mod for tModLoader. Import, create, and use custom skins for the head, torso, front and back arms, and legs while retaining Terraria's native animation and weapon-drawing framework.
 
-Use [c/F3C969:hotkey K] or enter [c/70B8FF:command /cskin] in a world to open the skin manager.
+Players with CustomSkin installed and enabled can see one another's active skins in multiplayer without manually installing each remote skin package.
+
+[c/65D6A6:Main] Features
+
+- Import, validate, and use standard .cskin share packages
+- Local library, animated previews, per-character selection, and recoverable deletion
+- Vanilla weapons and most modded weapons using the native drawing framework
+- Hide all remote skins or block selected player names
+- Built-in projects and pixel editor organized by animation group, frame, and body part
+- Palette, free color picker, eyedropper, eraser, flood fill, line, rectangle, ellipse, and rectangle move/copy tools
+- Static PNG reference tracing and selected-part pixel transfer
+- Horizontal animation-sequence PNG import for the current group and selected part
+- Export .cskin packages without Python or an Agent environment
+
+[c/65D6A6:How] to Use
+
+- Press [c/F3C969:K] in a world; the hotkey can be changed in keybind settings
+- You can also enter [c/70B8FF:/cskin]
+- If remote skins are missing or out of sync, enter [c/FFB347:/cskinreload]
+- “Import Skin” opens a shared .cskin package
+- “Create Skin” creates templates, opens the editor, saves projects, and exports packages
+
+[c/65D6A6:Sequence] Import
+
+Select an animation group and body part, then choose “Import Sequence”. Frames must be horizontal: each frame is 40x56, image width = frame count x 40, and height = 56. Shared native atlas slots are checked for conflicts.
+
+[c/65D6A6:Multiplayer] and Privacy
+
+Remote skins received in multiplayer are display-only. They are not added to the local library and cannot be selected for personal use unless the creator shares the .cskin file. This is not DRM or an absolute anti-extraction guarantee.
+
+[c/65D6A6:Compatibility]
+
+- Native-scale 1x Terraria humanoid skins
+- Non-humanoid characters, arbitrary skeletal animation, and high-resolution skins are out of scope
+- Mods replacing player rendering, body structure, or transformations may be incompatible
+- Both multiplayer clients need CustomSkin installed and enabled
+
+[c/65D6A6:Creation] and Feedback
+
+.cskin is a strictly validated data-only package. Public creators should state whether redistribution, modification, and derivative releases are allowed.
+
+Reports should include tModLoader and CustomSkin versions, reproduction steps, screenshots, and relevant logs.
+QQ discussion group: [c/F3C969:1071097083]
+Contact email: [c/70B8FF:853025871@qq.com]

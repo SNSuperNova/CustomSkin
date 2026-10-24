@@ -178,10 +178,17 @@ namespace customskin.Common.Skins
 			return value;
 		}
 
-		[GeneratedRegex("^[a-z0-9][a-z0-9_-]{0,31}\\.[a-z0-9][a-z0-9_-]{0,63}$", RegexOptions.CultureInvariant)]
-		private static partial Regex SkinIdRegex();
+		// tModLoader's in-game source compiler does not run the GeneratedRegex
+		// source generator used by a normal SDK build. Keep explicit Regex objects
+		// so Build + Reload and command-line packaging compile the same source.
+		private static readonly Regex SkinIdPattern = new(
+			"^[a-z0-9][a-z0-9_-]{0,31}\\.[a-z0-9][a-z0-9_-]{0,63}$",
+			RegexOptions.CultureInvariant | RegexOptions.Compiled);
+		private static readonly Regex SemVerPattern = new(
+			"^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$",
+			RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-		[GeneratedRegex("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$", RegexOptions.CultureInvariant)]
-		private static partial Regex SemVerRegex();
+		private static Regex SkinIdRegex() => SkinIdPattern;
+		private static Regex SemVerRegex() => SemVerPattern;
 	}
 }

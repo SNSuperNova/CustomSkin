@@ -19,6 +19,14 @@ namespace customskin.Common.UI
 		{
 			Instance = this;
 			OpenKeybind = KeybindLoader.RegisterKeybind(Mod, "OpenSkinManager", "K");
+			On_Player.ToggleInv += GuardPixelEditorClose;
+		}
+
+		private static void GuardPixelEditorClose(On_Player.orig_ToggleInv orig, Player player)
+		{
+			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinPixelEditorUI editor && editor.BlockInventoryClose())
+				return;
+			orig(player);
 		}
 
 		public override void PostSetupContent()
@@ -41,6 +49,8 @@ namespace customskin.Common.UI
 		{
 			if (Main.gameMenu || !Main.LocalPlayer.active || Instance == null)
 				return;
+			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinPixelEditorUI editor && editor.BlockInventoryClose())
+				return;
 
 			// A fresh state avoids retaining a closed Fancy UI instance and stale row callbacks.
 			SkinManagerUI managerUI = new();
@@ -49,6 +59,7 @@ namespace customskin.Common.UI
 
 		public override void Unload()
 		{
+			On_Player.ToggleInv -= GuardPixelEditorClose;
 			keybindReady = false;
 			OpenKeybind = null;
 			Instance = null;

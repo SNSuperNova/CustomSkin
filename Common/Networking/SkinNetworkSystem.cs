@@ -30,7 +30,8 @@ namespace customskin.Common.Networking
 			DownloadComplete,
 			ReloadRequest,
 			Error,
-			ReadyAck
+			ReadyAck,
+			AssignmentRefreshRequest
 		}
 
 		private enum NetworkError : byte
@@ -87,6 +88,8 @@ namespace customskin.Common.Networking
 		private bool clientReady;
 		private bool serverReadyAcknowledged;
 		private int ticksSinceReadySend;
+		private int startupAssignmentRefreshTicks;
+		private int startupAssignmentRefreshRequests;
 		private bool hasAnnouncedLocalHash;
 		private string? announcedLocalHash;
 		private string? confirmedLocalHash;
@@ -124,6 +127,8 @@ namespace customskin.Common.Networking
 			clientReady = false;
 			serverReadyAcknowledged = false;
 			ticksSinceReadySend = 0;
+			startupAssignmentRefreshTicks = 0;
+			startupAssignmentRefreshRequests = 0;
 			hasAnnouncedLocalHash = false;
 			announcedLocalHash = null;
 			confirmedLocalHash = null;
@@ -159,6 +164,7 @@ namespace customskin.Common.Networking
 					case Message.ReloadRequest when Main.netMode == NetmodeID.Server: ReceiveReloadRequest(whoAmI); break;
 					case Message.Error when Main.netMode == NetmodeID.MultiplayerClient: ReceiveError(reader); break;
 					case Message.ReadyAck when Main.netMode == NetmodeID.MultiplayerClient: ReceiveReadyAck(); break;
+					case Message.AssignmentRefreshRequest when Main.netMode == NetmodeID.Server: ReceiveAssignmentRefreshRequest(whoAmI); break;
 					default: throw new InvalidDataException("Unexpected CustomSkin network message.");
 				}
 			}
@@ -261,6 +267,8 @@ namespace customskin.Common.Networking
 			{
 				if (!serverReadyAcknowledged && ++ticksSinceReadySend >= ReadyRetryTicks)
 					SendClientReady();
+				else if (serverReadyAcknowledged)
+					UpdateStartupAssignmentRefresh();
 				UpdateLocalAnnouncement();
 			}
 
@@ -334,7 +342,38 @@ namespace customskin.Common.Networking
 
 		private void ReceiveReadyAck()
 		{
+			if (serverReadyAcknowledged)
+				return;
 			serverReadyAcknowledged = true;
+			startupAssignmentRefreshTicks = 0;
+			startupAssignmentRefreshRequests = 0;
+			Mod.Logger.Debug("Server acknowledged CustomSkin readiness; lightweight assignment refresh is active for 60 seconds.");
+		}
+
+		private void UpdateStartupAssignmentRefresh()
+		{
+			if (startupAssignmentRefreshTicks >= StartupAssignmentRefreshSchedule.DurationTicks)
+				return;
+
+			startupAssignmentRefreshTicks++;
+			if (StartupAssignmentRefreshSchedule.IsRefreshDue(startupAssignmentRefreshTicks))
+			{
+				startupAssignmentRefreshRequests++;
+				Begin(Message.AssignmentRefreshRequest).Send();
+				Mod.Logger.Debug($"Requested startup skin assignment refresh {startupAssignmentRefreshRequests}/{StartupAssignmentRefreshSchedule.RequestCount}.");
+			}
+
+			if (startupAssignmentRefreshTicks == StartupAssignmentRefreshSchedule.DurationTicks)
+				Mod.Logger.Debug($"Startup skin assignment refresh finished after {startupAssignmentRefreshRequests} requests.");
+		}
+
+		private void ReceiveAssignmentRefreshRequest(int requester)
+		{
+			if (!readyClients.Contains(requester))
+				return;
+
+			int assignments = SendAllAssignments(requester);
+			Mod.Logger.Debug($"Sent {assignments} cached skin assignments to player {requester} during startup refresh.");
 		}
 
 		private void ReceiveAnnouncement(BinaryReader reader, int sender)
@@ -505,6 +544,7 @@ namespace customskin.Common.Networking
 				if (ModContent.GetInstance<RemoteSkinCacheSystem>().TryLoad(hash, out SkinNetworkResource? cached))
 				{
 					textures.SetRemotePlayer(player, cached!);
+					Mod.Logger.Debug($"Applied cached remote skin {hash[..8]} to player {player}.");
 					return;
 				}
 
@@ -512,6 +552,7 @@ namespace customskin.Common.Networking
 				ModPacket request = Begin(Message.ResourceRequest);
 				WriteHash(request, hash);
 				request.Send();
+				Mod.Logger.Debug($"Requested remote skin {hash[..8]} for player {player}.");
 				return;
 			}
 		}
@@ -579,6 +620,7 @@ namespace customskin.Common.Networking
 				throw new InvalidDataException("Download completion has no matching transfer.");
 			requestedDownloads.Remove(transfer.Hash);
 			SkinNetworkResource resource = ModContent.GetInstance<RemoteSkinCacheSystem>().Store(transfer.Chunks.GetPayload(), transfer.Hash);
+			Mod.Logger.Debug($"Downloaded and cached remote skin {resource.Hash[..8]}.");
 			CustomSkinClientConfig config = ModContent.GetInstance<CustomSkinClientConfig>();
 			int player = playerHashes.Where(pair =>
 				pair.Value == resource.Hash &&
@@ -617,15 +659,20 @@ namespace customskin.Common.Networking
 			NotifyNetworkProblem(key);
 		}
 
-		private void SendAllAssignments(int toWho)
+		private int SendAllAssignments(int toWho)
 		{
 			SkinNetworkPolicy policy = GetServerPolicy();
+			int sent = 0;
 			foreach ((int player, string hash) in playerHashes.ToArray())
 			{
 				if (player >= 0 && player < Main.maxPlayers && Main.player[player].active &&
 					!policy.IsHashBanned(hash) && serverResources.ContainsKey(hash))
+				{
 					SendAssignment(player, hash, toWho);
+					sent++;
+				}
 			}
+			return sent;
 		}
 
 		private void SendAssignment(int playerIndex, string? hash, int toWho = -1)

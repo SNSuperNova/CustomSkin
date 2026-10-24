@@ -361,10 +361,13 @@ namespace customskin.Common.Skins
 				throw new SkinPackageException("repository.path", "The trash entry path is invalid.");
 		}
 
-		[GeneratedRegex("^[0-9a-f]{64}$", RegexOptions.CultureInvariant)]
-		private static partial Regex HashRegex();
+		private static readonly Regex HashPattern = new(
+			"^[0-9a-f]{64}$", RegexOptions.CultureInvariant | RegexOptions.Compiled);
+		private static readonly Regex TrashDirectoryPattern = new(
+			"^[0-9]{8}-[0-9]{6}-(?<hash>[0-9a-f]{64})-[0-9a-f]{32}$",
+			RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
-		[GeneratedRegex("^[0-9]{8}-[0-9]{6}-(?<hash>[0-9a-f]{64})-[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
-		private static partial Regex TrashDirectoryRegex();
+		private static Regex HashRegex() => HashPattern;
+		private static Regex TrashDirectoryRegex() => TrashDirectoryPattern;
 	}
 }

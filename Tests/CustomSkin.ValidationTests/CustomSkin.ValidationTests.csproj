@@ -16,9 +16,16 @@
 		<Compile Include="..\..\Common\Skins\SkinTextNormalizer.cs" Link="SkinTextNormalizer.cs" />
 		<Compile Include="..\..\Common\Skins\SkinImportErrorPresentation.cs" Link="SkinImportErrorPresentation.cs" />
 		<Compile Include="..\..\Common\Skins\SkinEditorDocument.cs" Link="SkinEditorDocument.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorDrawing.cs" Link="SkinEditorDrawing.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorViewport.cs" Link="SkinEditorViewport.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorWorkspaceLayout.cs" Link="SkinEditorWorkspaceLayout.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorSettings.cs" Link="SkinEditorSettings.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorPartLayout.cs" Link="SkinEditorPartLayout.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorPreviewMotion.cs" Link="SkinEditorPreviewMotion.cs" />
 		<Compile Include="..\..\Common\Networking\ChunkTransfer.cs" Link="ChunkTransfer.cs" />
 		<Compile Include="..\..\Common\Networking\SkinNetworkResource.cs" Link="SkinNetworkResource.cs" />
 		<Compile Include="..\..\Common\Networking\RemoteSkinPrivacyPolicy.cs" Link="RemoteSkinPrivacyPolicy.cs" />
 		<Compile Include="..\..\Common\Networking\SkinNetworkPolicy.cs" Link="SkinNetworkPolicy.cs" />
+		<Compile Include="..\..\Common\Networking\StartupAssignmentRefreshSchedule.cs" Link="StartupAssignmentRefreshSchedule.cs" />
 	</ItemGroup>
 </Project>

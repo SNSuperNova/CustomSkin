@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: 打开皮肤管理器
 
 Commands: {
 	Description: 打开 CustomSkin 管理器，或重新同步联机皮肤。
-	Usage: 用法：/cskin 或 /cskin reload
+	Usage: 用法：/cskin 或 /cskinreload
 }
 
 Network: {
 	ReloadStarted: 已请求重新同步联机皮肤；远端外观会在校验完成后恢复。
-	ReloadUnavailable: 只能在进入联机世界并完成加载后使用 /cskin reload。
-	ReloadHint: 可输入 /cskin reload 手动重新同步。
+	ReloadUnavailable: 只能在进入联机世界并完成加载后使用 /cskinreload。
+	ReloadHint: 可输入 /cskinreload 手动重新同步。
 	ServerRejected: 服务器拒绝了皮肤传输或皮肤数据校验失败。
 	UploadTimeout: 向服务器上传当前皮肤时超时。
 	DownloadTimeout: 获取其他玩家的皮肤时超时。
@@ -124,6 +124,12 @@ UI: {
 	EditorZoomHint: 滚轮缩放画布
 	EditorCopyPrevious: 复制到上一帧
 	EditorCopyNext: 复制到下一帧
+	EditorImportSequence: 导入序列帧 {0}×{1}
+	EditorSequenceDialogTitle: 导入序列帧：{0} / {1}（需要 {2}×{3} PNG）
+	EditorSequenceDimensions: 序列图尺寸不正确。当前动画与部位需要 {0}×{1}，实际为 {2}×{3}。图片必须横向排列，宽度＝帧数×40，高度＝56。
+	EditorSequenceImported: 已将“{0}”的 {2} 帧序列导入“{1}”，写入 {3} 个独立原生贴图格；本次导入可作为一次操作撤销。
+	EditorSequenceUnchanged: “{0} / {1}”的序列内容与当前贴图一致，没有产生修改。
+	EditorSequenceSharedSlotConflict: 无法导入“{0} / {1}”：序列第 {2} 帧与第 {3} 帧共用原生贴图格 {4}，但两帧图片不同。请让共享格对应帧保持完全一致后再导入。
 	EditorPreviousFrame: 上一
 	EditorNextFrame: 下一
 	EditorCopyUnavailable: 当前动画组没有{0}帧可复制。
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: 左
 	EditorRight: 右
 
+	EditorWorkspace: {
+		Outline: 描边
+		Solid: 实心
+		Actions: 动作
+		Frames: 帧
+		CommonColors: 常用颜色
+		FixedPalette: 固定色板
+		FreeColor: 自由选色
+		Reference: 参考图
+		PreviewTitle: 动作预览
+		PartsTitle: 部位选择
+		ResizePanels: 拖动调整面板宽度
+		WindowHint: 拖动标题移动窗口；点击 − 收起；拖动右下角调整大小
+		MirrorCanvas: 镜像画布
+		OnlySelectedPart: 仅显示选中部位
+		Checkerboard: 透明棋盘背景
+		FitCanvas: 适应窗口并居中
+		ShowReferenceAllFrames: 显示参考图（所有帧）
+		SelectionConfirm: 确定选区（Enter）
+		SelectionCancel: 取消选区（Esc）
+		SaveProject: 保存工程（Ctrl+S）
+		ReloadProject: 重新读取工程
+		BackToCreator: 返回皮肤制作
+		ImportSequence: 导入序列帧
+		LeftShoulder: 左肩
+		RightShoulder: 右肩
+		LeftHand: 左手
+		RightHand: 右手
+		Body: 身体
+		Shortcuts: "[c/70DCD8:滚轮] 缩放  [c/70DCD8:空格+拖动/中键] 平移  [c/70DCD8:方向键/方向键+Shift] 移动参考图/选区  [c/F4CD78:Shift] 约束形状  [c/A5E5B3:Enter/Esc] 确定/取消选区  [c/99BDF6:Ctrl+Z/Y] 撤销/重做  [c/99BDF6:Ctrl+S] 保存"
+	}
+
 	EditorParts: {
 		Head: 头部
 		Torso: 躯干
@@ -207,6 +245,10 @@ UI: {
 		Eyedropper: 吸管
 		RectangleMove: 矩形移动
 		RectangleCopy: 矩形复制
+		FloodFill: 油漆桶
+		Line: 直线
+		Rectangle: 矩形
+		Ellipse: 椭圆
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: 导入完成：新增 {0} 个，已有 {1} 个。
 	ExampleReady: 已导入并选择内置示例皮肤。
 	OperationFailed: 操作失败。代码：{0}　详情：{1}
+
+	EditorWeaponFrames: {
+		None: 收拢
+		Quarter: 伸展 1/4
+		ThreeQuarters: 伸展 3/4
+		Full: 伸直
+	}
+
+	EditorUnsavedCloseBlocked: 当前有未保存修改，请先保存后再退出画板。
+	EditorActionPreviewWeapon: 动作预览（1×）：{0} · 原版武器持握示意
+	EditorActionPreview: 动作预览（1×）：{0}
+	EditorSectionReference: 参考图
+	EditorSectionColors: 颜色
+	EditorSectionTools: 绘图工具
+	EditorSectionPartCanvas: 部位与画布
+	EditorSectionAnimation: 动作与帧
+	EditorHighlightPart: 高亮部位
 }
 
 Errors: {

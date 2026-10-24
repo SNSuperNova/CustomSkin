@@ -1,0 +1,45 @@
+[h1]CustomSkin | Custom Player Skins[/h1]
+
+[b]Author: Hayate[/b]
+
+Latest update: Improved the pixel editor UI and added flood fill, line, rectangle, and ellipse tools.
+
+CustomSkin is a humanoid appearance mod for tModLoader. Import, create, and use custom skins while retaining Terraria's native humanoid animation and weapon rendering.
+
+[h2]Main Features[/h2]
+
+[list]
+[*]Import and export standard [b].cskin[/b] packages
+[*]Replace the head, torso, front and back arms, and legs
+[*]Per-character skin selection and animated previews
+[*]Multiplayer display between players using CustomSkin
+[*]Built-in project management and pixel editor
+[*]Edit by animation group, frame, and body part
+[*]Palette, color picker, eyedropper, eraser, flood fill, line, rectangle, ellipse, and rectangle move/copy tools
+[*]Import static PNG references for tracing or applying to a selected part
+[*]Import horizontal PNG sequences into the selected animation group and body part; each frame is [b]40x56[/b]
+[/list]
+
+[h2]How to Use[/h2]
+
+[list]
+[*]Press [b]K[/b] in a world to open the skin manager; the key can be changed in keybind settings
+[*]Alternatively, enter [b]/cskin[/b] in chat
+[*]If multiplayer skins are missing or out of sync, enter [b]/cskinreload[/b]
+[*]Use “Import Skin” to select a shared .cskin file
+[*]Use “Create Skin” to create a template, edit it, save the project, or export a package
+[/list]
+
+[h2]Privacy and Compatibility[/h2]
+
+Remote skins received in multiplayer are display-only. They are not added to your local library and cannot be selected for personal use unless the author shares the .cskin package.
+
+CustomSkin targets [b]1x humanoid skins[/b] using Terraria's native proportions. It supports vanilla weapons and most modded weapons that follow the native player-drawing framework. Non-humanoid characters, arbitrary skeletal animation, and high-resolution skins are currently out of scope.
+
+[h2]Feedback[/h2]
+
+Please include your tModLoader version, CustomSkin version, reproduction steps, screenshots, and relevant logs when reporting an issue.
+
+QQ group: [b]1071097083[/b]
+
+Email: [b]853025871@qq.com[/b]

@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: Abrir gerenciador de skins
 
 Commands: {
 	Description: Abre o gerenciador CustomSkin ou recarrega as skins multijogador.
-	Usage: Uso: /cskin ou /cskin reload
+	Usage: Uso: /cskin ou /cskinreload
 }
 
 Network: {
 	ReloadStarted: Ressincronização das skins multijogador solicitada. As aparências remotas voltarão após a validação.
-	ReloadUnavailable: /cskin reload só pode ser usado depois de entrar em um mundo multijogador.
-	ReloadHint: Use /cskin reload para ressincronizar manualmente.
+	ReloadUnavailable: /cskinreload só pode ser usado depois de entrar em um mundo multijogador.
+	ReloadHint: Use /cskinreload para ressincronizar manualmente.
 	ServerRejected: O servidor rejeitou a transferência de uma skin ou sua validação falhou.
 	UploadTimeout: O envio da skin selecionada ao servidor excedeu o tempo limite.
 	DownloadTimeout: O download da skin de outro jogador excedeu o tempo limite.
@@ -108,7 +108,7 @@ UI: {
 	OpenPixelEditor: Editor de pixels
 	PixelEditorTitle: Editor de pixels CustomSkin · {0}
 	// PixelEditorHeading: CustomSkin Pixel Editor ·
-	// EditorProjectNameHint: Skin name
+	EditorProjectNameHint: Nome da skin
 	// EditorProjectRenamed: Skin name changed to: {0}
 	// EditorProjectRenameFailed: Could not change the name: {0}
 	EditorHint: Selecione uma pose e uma parte, depois desenhe pixels no personagem composto. A roda ajusta o zoom; Ctrl+Z/Y desfaz/refaz; Ctrl+S salva.
@@ -122,8 +122,14 @@ UI: {
 	EditorGrid: Grade de pixels
 	// EditorHideBackground: Hide BG
 	// EditorZoomHint: Scroll to zoom canvas
-	// EditorCopyPrevious: Copy to Previous
-	// EditorCopyNext: Copy to Next
+	EditorCopyPrevious: Copiar para o anterior
+	EditorCopyNext: Copiar para o próximo
+	// EditorImportSequence: Import Sequence {0}x{1}
+	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
+	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
+	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.
 	// EditorPreviousFrame: previous
 	// EditorNextFrame: next
 	// EditorCopyUnavailable: The current animation group has no {0} frame to copy to.
@@ -160,8 +166,8 @@ UI: {
 	EditorReferenceDialogTitle: Selecione uma imagem PNG estática de referência
 	EditorReferenceReload: Recarregar PNG
 	EditorReferenceVisible: Mostrar referência
-	// EditorSelectionConfirm: Confirm Selection
-	// EditorSelectionCancel: Cancel Selection
+	EditorSelectionConfirm: Confirmar seleção
+	EditorSelectionCancel: Cancelar seleção
 	// EditorSelectionReady: Selection is floating above the canvas. Switch frames or reposition it, then press Enter or Confirm Selection; press Esc to cancel.
 	// EditorSelectionResolveFirst: Confirm or cancel the floating selection first.
 	// EditorSelectionCommitted: The floating selection was applied as one undoable edit.
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: esquerda
 	EditorRight: direita
 
+	EditorWorkspace: {
+		Outline: Contorno
+		Solid: Sólido
+		Actions: Ações
+		Frames: Quadros
+		CommonColors: Cores usadas
+		FixedPalette: Paleta fixa
+		FreeColor: Seletor de cores
+		Reference: Imagem de referência
+		PreviewTitle: Prévia da animação
+		PartsTitle: Partes do corpo
+		ResizePanels: Arraste para ajustar a largura do painel
+		WindowHint: Arraste o título para mover; clique em − para recolher; arraste o canto inferior direito para redimensionar
+		MirrorCanvas: Espelhar tela
+		OnlySelectedPart: Mostrar apenas a parte selecionada
+		Checkerboard: Fundo de transparência
+		FitCanvas: Ajustar e centralizar tela
+		ShowReferenceAllFrames: Mostrar referência (todos os quadros)
+		SelectionConfirm: Confirmar seleção (Enter)
+		SelectionCancel: Cancelar seleção (Esc)
+		SaveProject: Salvar projeto (Ctrl+S)
+		ReloadProject: Recarregar projeto
+		BackToCreator: Voltar ao criador de skins
+		ImportSequence: Importar sequência
+		LeftShoulder: Ombro esquerdo
+		RightShoulder: Ombro direito
+		LeftHand: Mão esquerda
+		RightHand: Mão direita
+		Body: Corpo
+		Shortcuts: "[c/70DCD8:Roda] Zoom  [c/70DCD8:Espaço+Arrastar/Botão do meio] Mover tela  [c/70DCD8:Setas/Setas+Shift] Mover referência/seleção  [c/F4CD78:Shift] Restringir forma  [c/A5E5B3:Enter/Esc] Confirmar/Cancelar seleção  [c/99BDF6:Ctrl+Z/Y] Desfazer/Refazer  [c/99BDF6:Ctrl+S] Salvar"
+	}
+
 	EditorParts: {
 		Head: Cabeça
 		Torso: Tronco
@@ -205,8 +243,12 @@ UI: {
 		Pencil: Lápis
 		Eraser: Borracha
 		Eyedropper: Conta-gotas
-		// RectangleMove: Rectangle Move
-		// RectangleCopy: Rectangle Copy
+		RectangleMove: Mover seleção
+		RectangleCopy: Copiar seleção
+		FloodFill: Balde de tinta
+		Line: Linha
+		Rectangle: Retângulo
+		Ellipse: Elipse
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: Importação concluída: {0} novas, {1} já instaladas.
 	ExampleReady: O exemplo incluído foi importado e selecionado.
 	OperationFailed: A operação falhou. Código: {0}  Detalhe: {1}
+
+	EditorWeaponFrames: {
+		// None: Retracted
+		// Quarter: Quarter Reach
+		// ThreeQuarters: Three-Quarter Reach
+		// Full: Full Reach
+	}
+
+	// EditorUnsavedCloseBlocked: Unsaved changes are present. Save them before closing the editor.
+	// EditorActionPreviewWeapon: Action Preview (1x): {0} · vanilla weapon grip
+	// EditorActionPreview: Action Preview (1x): {0}
+	// EditorSectionReference: Reference Image
+	// EditorSectionColors: Colors
+	// EditorSectionTools: Drawing Tools
+	// EditorSectionPartCanvas: Part & Canvas
+	// EditorSectionAnimation: Animation & Frames
+	EditorHighlightPart: Destacar parte
 }
 
 Errors: {

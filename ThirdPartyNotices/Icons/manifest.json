@@ -1,0 +1,426 @@
+{
+  "size": 32,
+  "partSize": 64,
+  "commits": {
+    "lucide": "7faf87628a1ad6175975bc595344337ce14a7db4",
+    "game": "82d948812bfe3f269ef8f731dcdb07b08160edc4",
+    "health": "d99f11de2fb66364d2e0fddbcc245e7235e7597a"
+  },
+  "icons": [
+    {
+      "name": "pencil",
+      "file": "Assets/UI/Icons/pencil.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/pencil.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "eraser",
+      "file": "Assets/UI/Icons/eraser.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/eraser.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "eyedropper",
+      "file": "Assets/UI/Icons/eyedropper.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/pipette.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "fill",
+      "file": "Assets/UI/Icons/fill.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/paint-bucket.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "line",
+      "file": "Assets/UI/Icons/line.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/slash.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "rectangle",
+      "file": "Assets/UI/Icons/rectangle.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/square.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "ellipse",
+      "file": "Assets/UI/Icons/ellipse.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/circle.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "select-move",
+      "file": "Assets/UI/Icons/select-move.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/square-dashed-mouse-pointer.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "select-copy",
+      "file": "Assets/UI/Icons/select-copy.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/copy-plus.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "save",
+      "file": "Assets/UI/Icons/save.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/save.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "export",
+      "file": "Assets/UI/Icons/export.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/file-output.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "reload",
+      "file": "Assets/UI/Icons/reload.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/refresh-cw.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "exit",
+      "file": "Assets/UI/Icons/exit.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/log-out.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "mirror",
+      "file": "Assets/UI/Icons/mirror.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/triangles-centerline-dashed-vertical.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "isolate",
+      "file": "Assets/UI/Icons/isolate.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/focus.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "highlight",
+      "file": "Assets/UI/Icons/highlight.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/scan-line.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "grid",
+      "file": "Assets/UI/Icons/grid.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/grid-2x2.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "background",
+      "file": "Assets/UI/Icons/background.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/square-dashed.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "fit",
+      "file": "Assets/UI/Icons/fit.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/scan.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "check",
+      "file": "Assets/UI/Icons/check.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/check.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "cancel",
+      "file": "Assets/UI/Icons/cancel.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/x.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "chevron-down",
+      "file": "Assets/UI/Icons/chevron-down.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/chevron-down.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "chevron-right",
+      "file": "Assets/UI/Icons/chevron-right.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/chevron-right.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "chevron-left",
+      "file": "Assets/UI/Icons/chevron-left.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/chevron-left.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "chevron-up",
+      "file": "Assets/UI/Icons/chevron-up.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/chevron-up.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "arrow-up",
+      "file": "Assets/UI/Icons/arrow-up.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/arrow-up.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "arrow-down",
+      "file": "Assets/UI/Icons/arrow-down.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/arrow-down.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "minimize",
+      "file": "Assets/UI/Icons/minimize.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/minus.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "maximize",
+      "file": "Assets/UI/Icons/maximize.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/maximize-2.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "circle-check",
+      "file": "Assets/UI/Icons/circle-check.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/circle-check.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "undo",
+      "file": "Assets/UI/Icons/undo.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/undo-2.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "redo",
+      "file": "Assets/UI/Icons/redo.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/redo-2.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "image",
+      "file": "Assets/UI/Icons/image.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/image.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "opacity",
+      "file": "Assets/UI/Icons/opacity.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/blend.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "eye",
+      "file": "Assets/UI/Icons/eye.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/eye.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "eye-off",
+      "file": "Assets/UI/Icons/eye-off.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/eye-off.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "palette",
+      "file": "Assets/UI/Icons/palette.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/palette.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "head",
+      "file": "Assets/UI/Icons/head.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/head.svg",
+      "glyph": "Emoji-like round smiling head.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64."
+    },
+    {
+      "name": "torso",
+      "file": "Assets/UI/Icons/torso.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/torso.svg",
+      "glyph": "Simple T-shirt outline.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64."
+    },
+    {
+      "name": "shoulder-front",
+      "file": "Assets/UI/Icons/shoulder-front.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/shoulder.svg",
+      "glyph": "Simple shoulder sleeve outline.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64."
+    },
+    {
+      "name": "shoulder-back",
+      "file": "Assets/UI/Icons/shoulder-back.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/shoulder.svg",
+      "glyph": "Simple shoulder sleeve outline.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64, mirrored."
+    },
+    {
+      "name": "arm-front",
+      "file": "Assets/UI/Icons/arm-front.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/arm.svg",
+      "glyph": "Hand outer contour only; wrist up toward shoulder, fingers down; no internal finger divider or palm detail lines.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64."
+    },
+    {
+      "name": "arm-back",
+      "file": "Assets/UI/Icons/arm-back.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/arm.svg",
+      "glyph": "Hand outer contour only; wrist up toward shoulder, fingers down; no internal finger divider or palm detail lines.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64, mirrored."
+    },
+    {
+      "name": "legs",
+      "file": "Assets/UI/Icons/legs.png",
+      "size": 64,
+      "library": "customskin",
+      "license": "Original CustomSkin project artwork",
+      "source": "tools/ui-icons/parts/legs.svg",
+      "glyph": "Single sneaker outline with sole line; represents the existing legs layer.",
+      "modifications": "Original 32x32-viewBox SVG, 2.2px rounded stroke, no fill; white, transparent, rendered at 64x64."
+    },
+    {
+      "name": "save-apply",
+      "file": "Assets/UI/Icons/save-apply.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": [
+        "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/save.svg",
+        "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/circle-check.svg"
+      ],
+      "modifications": "White, transparent background, resized; save and circle-check composed."
+    }
+  ]
+}

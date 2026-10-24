@@ -25,46 +25,6 @@ namespace customskin.Common.Skins
 		public bool IsValid => ErrorCode == null;
 	}
 
-	public sealed class SkinEditorSettings
-	{
-		public int PoseIndex { get; set; }
-		public SkinEditorPart Part { get; set; } = SkinEditorPart.Head;
-		public SkinEditorGender Gender { get; set; } = SkinEditorGender.Male;
-		public SkinEditorTool Tool { get; set; } = SkinEditorTool.Pencil;
-		public int Zoom { get; set; } = 8;
-		public bool ShowGrid { get; set; } = true;
-		public bool ShowBackground { get; set; } = true;
-		public bool MirrorPreview { get; set; }
-		public bool OnlySelectedPart { get; set; }
-		public byte ColorR { get; set; } = 255;
-		public byte ColorG { get; set; } = 255;
-		public byte ColorB { get; set; } = 255;
-		public byte ColorA { get; set; } = 255;
-		public bool ReferenceVisible { get; set; } = true;
-		public byte ReferenceOpacity { get; set; } = 128;
-		public List<SkinReferenceFrameSettings> ReferenceFrames { get; set; } = new();
-
-		public SkinEditorColor Color
-		{
-			get => new(ColorR, ColorG, ColorB, ColorA);
-			set { ColorR = value.R; ColorG = value.G; ColorB = value.B; ColorA = value.A; }
-		}
-
-		public SkinReferenceFrameSettings GetReferenceFrame(int poseIndex)
-		{
-			while (ReferenceFrames.Count <= poseIndex)
-				ReferenceFrames.Add(new SkinReferenceFrameSettings());
-			return ReferenceFrames[poseIndex];
-		}
-	}
-
-	public sealed class SkinReferenceFrameSettings
-	{
-		public int OffsetX { get; set; }
-		public int OffsetY { get; set; }
-		public bool Mirror { get; set; }
-		public bool Visible { get; set; } = true;
-	}
 
 	[Autoload(Side = ModSide.Client)]
 	public sealed partial class SkinCreatorSystem : ModSystem
@@ -162,7 +122,6 @@ namespace customskin.Common.Skins
 				WriteState(folder, new ProjectState());
 
 				SkinCreatorProject created = LoadProjectRecord(folder);
-				OpenDirectory(folder);
 				return created;
 			}
 			catch
@@ -228,16 +187,30 @@ namespace customskin.Common.Skins
 			EnsureProjectChild(project.DirectoryPath);
 			string path = Path.Combine(project.DirectoryPath, "editor-state.json");
 			if (!File.Exists(path))
-				return new SkinEditorSettings();
+				return SkinEditorSettings.CreateDefault();
 			try
 			{
 				FileInfo file = new(path);
 				if (file.Length <= 0 || file.Length > 8192)
-					return new SkinEditorSettings();
+					return SkinEditorSettings.CreateDefault();
 				SkinEditorSettings settings = JsonSerializer.Deserialize<SkinEditorSettings>(File.ReadAllBytes(path), StateJsonOptions)
-					?? new SkinEditorSettings();
+					?? SkinEditorSettings.CreateDefault();
 				settings.PoseIndex = Math.Clamp(settings.PoseIndex, 0, SkinEditorDocument.Poses.Count - 1);
-				settings.Zoom = Math.Clamp(settings.Zoom, 2, 16);
+				settings.Zoom = Math.Clamp(settings.Zoom, 1, 32);
+				settings.UpgradeLayout();
+				settings.CanvasPanX = SafeRange(settings.CanvasPanX, -4096, 4096, 0);
+				settings.CanvasPanY = SafeRange(settings.CanvasPanY, -4096, 4096, 0);
+				settings.ColorPanelWidth = SafeRange(settings.ColorPanelWidth, 140, 360, 220);
+				settings.FramePanelWidth = SafeRange(settings.FramePanelWidth, 180, 380, 180);
+				settings.PreviewX = SafeRange(settings.PreviewX, 0, 1, 1);
+				settings.PreviewY = SafeRange(settings.PreviewY, 0, 1, 1);
+				settings.PreviewWidth = SafeRange(settings.PreviewWidth, 140, 800, 140);
+				settings.PreviewHeight = SafeRange(settings.PreviewHeight, 144, 800, 144);
+				settings.PreviewScale = SafeRange(settings.PreviewScale, 1, 6, 2);
+				settings.PartWindowX = SafeRange(settings.PartWindowX, 0, 1, 0);
+				settings.PartWindowY = SafeRange(settings.PartWindowY, 0, 1, 0);
+				settings.PartWindowWidth = SafeRange(settings.PartWindowWidth, 168, 800, 168);
+				settings.PartWindowHeight = SafeRange(settings.PartWindowHeight, 222, 800, 222);
 				settings.ReferenceOpacity = (byte)Math.Clamp((int)settings.ReferenceOpacity, 16, 255);
 				settings.ReferenceFrames ??= new List<SkinReferenceFrameSettings>();
 				if (settings.ReferenceFrames.Count > SkinEditorDocument.Poses.Count)
@@ -257,9 +230,12 @@ namespace customskin.Common.Skins
 			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
 			{
 				Mod.Logger.Warn($"Could not read editor state {path}: {exception.Message}");
-				return new SkinEditorSettings();
+				return SkinEditorSettings.CreateDefault();
 			}
 		}
+
+		private static float SafeRange(float value, float minimum, float maximum, float fallback)
+			=> float.IsFinite(value) ? Math.Clamp(value, minimum, maximum) : fallback;
 
 		public void WriteEditorSettings(SkinCreatorProject project, SkinEditorSettings settings)
 		{
@@ -355,10 +331,27 @@ namespace customskin.Common.Skins
 			return decoded;
 		}
 
-		private static SkinReferenceImage DecodeReferenceImage(byte[] png)
+		public SkinReferenceImage LoadAnimationSequenceImage(string sourcePath)
+		{
+			if (string.IsNullOrWhiteSpace(sourcePath))
+				throw new SkinPackageException("sequence.path", "An animation-sequence PNG path is required.");
+			string source = Path.GetFullPath(sourcePath);
+			if (!string.Equals(Path.GetExtension(source), ".png", StringComparison.OrdinalIgnoreCase))
+				throw new SkinPackageException("sequence.extension", "The animation sequence must use the .png extension.");
+			FileInfo file = new(source);
+			if (!file.Exists)
+				throw new SkinPackageException("sequence.missing", "The selected animation-sequence PNG no longer exists.");
+			if (file.Length <= 0 || file.Length > MaximumReferenceFileBytes)
+				throw new SkinPackageException("sequence.size", $"The selected PNG exceeds the {MaximumReferenceFileBytes / 1024 / 1024} MiB limit.");
+
+			return DecodeReferenceImage(File.ReadAllBytes(source), file.Name, "sequence.decode");
+		}
+
+		private static SkinReferenceImage DecodeReferenceImage(byte[] png, string imageName = ReferenceFileName,
+			string decodeErrorCode = "reference.decode")
 		{
 			PngInfo info = PngInspector.ValidateStatic(png, MaximumReferenceDimension, MaximumReferenceDimension,
-				MaximumReferencePixels, ReferenceFileName);
+				MaximumReferencePixels, imageName);
 			try
 			{
 				using MemoryStream stream = new(png, writable: false);
@@ -384,7 +377,7 @@ namespace customskin.Common.Skins
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
-				throw new SkinPackageException("reference.decode", "The static reference PNG could not be decoded.", exception);
+				throw new SkinPackageException(decodeErrorCode, "The static PNG could not be decoded.", exception);
 			}
 		}
 

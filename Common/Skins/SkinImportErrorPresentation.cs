@@ -12,7 +12,7 @@ namespace customskin.Common.Skins
 			{
 				"package" => "Mods.customskin.UI.ImportHints.Package",
 				"manifest" => "Mods.customskin.UI.ImportHints.Manifest",
-				"png" or "reference" => "Mods.customskin.UI.ImportHints.Image",
+				"png" or "reference" or "sequence" => "Mods.customskin.UI.ImportHints.Image",
 				"license" => "Mods.customskin.UI.ImportHints.License",
 				"project" => "Mods.customskin.UI.ImportHints.Creator",
 				"repository" or "selection" => "Mods.customskin.UI.ImportHints.Repository",

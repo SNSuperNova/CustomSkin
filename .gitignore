@@ -6,8 +6,10 @@ obj/
 **/obj/
 *.user
 *.suo
+tools/ui-icons/node_modules/
 
 # Packaged or temporary output
+output/
 *.tmod
 *.zip
 *.tmp

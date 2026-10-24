@@ -76,13 +76,13 @@ Keybinds.OpenSkinManager.DisplayName: Apri gestione skin
 
 Commands: {
 	Description: Apre la gestione CustomSkin o ricarica le skin multigiocatore.
-	Usage: Utilizzo: /cskin oppure /cskin reload
+	Usage: Utilizzo: /cskin oppure /cskinreload
 }
 
 Network: {
 	ReloadStarted: Risicronizzazione delle skin multigiocatore richiesta. Gli aspetti remoti torneranno dopo la convalida.
-	ReloadUnavailable: /cskin reload può essere usato solo dopo essere entrati in un mondo multigiocatore.
-	ReloadHint: Usa /cskin reload per risincronizzare manualmente.
+	ReloadUnavailable: /cskinreload può essere usato solo dopo essere entrati in un mondo multigiocatore.
+	ReloadHint: Usa /cskinreload per risincronizzare manualmente.
 	ServerRejected: Il server ha rifiutato il trasferimento di una skin oppure la convalida non è riuscita.
 	UploadTimeout: Il caricamento della skin selezionata sul server è scaduto.
 	DownloadTimeout: Il download della skin di un altro giocatore è scaduto.
@@ -108,7 +108,7 @@ UI: {
 	OpenPixelEditor: Editor pixel
 	PixelEditorTitle: Editor pixel CustomSkin · {0}
 	// PixelEditorHeading: CustomSkin Pixel Editor ·
-	// EditorProjectNameHint: Skin name
+	EditorProjectNameHint: Nome skin
 	// EditorProjectRenamed: Skin name changed to: {0}
 	// EditorProjectRenameFailed: Could not change the name: {0}
 	EditorHint: Seleziona una posa e un componente, poi disegna i pixel sul personaggio composto. La rotellina regola lo zoom; Ctrl+Z/Y annulla/ripete; Ctrl+S salva.
@@ -122,8 +122,14 @@ UI: {
 	EditorGrid: Griglia pixel
 	// EditorHideBackground: Hide BG
 	// EditorZoomHint: Scroll to zoom canvas
-	// EditorCopyPrevious: Copy to Previous
-	// EditorCopyNext: Copy to Next
+	EditorCopyPrevious: Copia nel fotogramma precedente
+	EditorCopyNext: Copia nel fotogramma successivo
+	// EditorImportSequence: Import Sequence {0}x{1}
+	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
+	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
+	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.
 	// EditorPreviousFrame: previous
 	// EditorNextFrame: next
 	// EditorCopyUnavailable: The current animation group has no {0} frame to copy to.
@@ -160,8 +166,8 @@ UI: {
 	EditorReferenceDialogTitle: Seleziona un’immagine PNG statica di riferimento
 	EditorReferenceReload: Ricarica PNG
 	EditorReferenceVisible: Mostra riferimento
-	// EditorSelectionConfirm: Confirm Selection
-	// EditorSelectionCancel: Cancel Selection
+	EditorSelectionConfirm: Conferma selezione
+	EditorSelectionCancel: Annulla selezione
 	// EditorSelectionReady: Selection is floating above the canvas. Switch frames or reposition it, then press Enter or Confirm Selection; press Esc to cancel.
 	// EditorSelectionResolveFirst: Confirm or cancel the floating selection first.
 	// EditorSelectionCommitted: The floating selection was applied as one undoable edit.
@@ -191,6 +197,38 @@ UI: {
 	EditorLeft: sinistra
 	EditorRight: destra
 
+	EditorWorkspace: {
+		Outline: Contorno
+		Solid: Pieno
+		Actions: Azioni
+		Frames: Fotogrammi
+		CommonColors: Colori comuni
+		FixedPalette: Palette fissa
+		FreeColor: Selettore colore
+		Reference: Immagine di riferimento
+		PreviewTitle: Anteprima azione
+		PartsTitle: Parti del corpo
+		ResizePanels: Trascina per regolare la larghezza del pannello
+		WindowHint: Trascina il titolo per spostare; fai clic su − per ridurre; trascina l’angolo inferiore destro per ridimensionare
+		MirrorCanvas: Specchia la tela
+		OnlySelectedPart: Mostra solo la parte selezionata
+		Checkerboard: Scacchiera di trasparenza
+		FitCanvas: Adatta e centra la tela
+		ShowReferenceAllFrames: Mostra riferimento (tutti i fotogrammi)
+		SelectionConfirm: Conferma selezione (Enter)
+		SelectionCancel: Annulla selezione (Esc)
+		SaveProject: Salva progetto (Ctrl+S)
+		ReloadProject: Ricarica progetto
+		BackToCreator: Torna alla creazione skin
+		ImportSequence: Importa sequenza
+		LeftShoulder: Spalla sinistra
+		RightShoulder: Spalla destra
+		LeftHand: Mano sinistra
+		RightHand: Mano destra
+		Body: Corpo
+		Shortcuts: "[c/70DCD8:Rotellina] Zoom  [c/70DCD8:Spazio+Trascina/Tasto centrale] Sposta tela  [c/70DCD8:Frecce/Frecce+Shift] Sposta riferimento/selezione  [c/F4CD78:Shift] Vincola forma  [c/A5E5B3:Enter/Esc] Conferma/Annulla selezione  [c/99BDF6:Ctrl+Z/Y] Annulla/Ripeti  [c/99BDF6:Ctrl+S] Salva"
+	}
+
 	EditorParts: {
 		Head: Testa
 		Torso: Torso
@@ -205,8 +243,12 @@ UI: {
 		Pencil: Matita
 		Eraser: Gomma
 		Eyedropper: Contagocce
-		// RectangleMove: Rectangle Move
-		// RectangleCopy: Rectangle Copy
+		RectangleMove: Sposta rettangolo
+		RectangleCopy: Copia rettangolo
+		FloodFill: Riempimento
+		Line: Linea
+		Rectangle: Rettangolo
+		Ellipse: Ellisse
 	}
 
 	EditorPoses: {
@@ -303,6 +345,23 @@ UI: {
 	ImportSummary: Importazione completata: {0} nuove, {1} già installate.
 	ExampleReady: L'esempio incluso è stato importato e selezionato.
 	OperationFailed: Operazione non riuscita. Codice: {0}  Dettaglio: {1}
+
+	EditorWeaponFrames: {
+		// None: Retracted
+		// Quarter: Quarter Reach
+		// ThreeQuarters: Three-Quarter Reach
+		// Full: Full Reach
+	}
+
+	// EditorUnsavedCloseBlocked: Unsaved changes are present. Save them before closing the editor.
+	// EditorActionPreviewWeapon: Action Preview (1x): {0} · vanilla weapon grip
+	// EditorActionPreview: Action Preview (1x): {0}
+	// EditorSectionReference: Reference Image
+	// EditorSectionColors: Colors
+	// EditorSectionTools: Drawing Tools
+	// EditorSectionPartCanvas: Part & Canvas
+	// EditorSectionAnimation: Animation & Frames
+	EditorHighlightPart: Evidenzia parte selezionata
 }
 
 Errors: {
