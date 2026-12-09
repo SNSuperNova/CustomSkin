@@ -7,7 +7,6 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.GameInput;
 using Terraria.Localization;
-using Terraria.ModLoader.UI;
 using Terraria.UI;
 
 namespace customskin.Common.UI
@@ -137,7 +136,7 @@ namespace customskin.Common.UI
 			if (settings.PartWindowMinimized) return;
 			Utils.DrawBorderString(spriteBatch, "◢", new Vector2(bounds.Right - 14, bounds.Bottom - 16), Color.Silver, 0.6f);
 			if (IsMouseHovering && SkinEditorInput.Mouse.Y < bounds.Y + 25)
-				UICommon.TooltipMouseText(Language.GetTextValue("Mods.customskin.UI.EditorWorkspace.WindowHint"));
+				SkinTooltipState.ShowTooltip(Language.GetTextValue("Mods.customskin.UI.EditorWorkspace.WindowHint"));
 		}
 	}
 }

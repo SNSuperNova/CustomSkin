@@ -20,6 +20,8 @@ namespace customskin.Common.Skins
 		}
 
 		private readonly Dictionary<string, SkinRecord> skins = new(StringComparer.Ordinal);
+		private Dictionary<string, string> creatorReplacements = new(StringComparer.Ordinal);
+		private const int MaxReplacementHistoryBytes = 4 * 1024 * 1024;
 		private string? legacySelectedHash;
 
 		public string RootPath { get; private set; } = string.Empty;
@@ -34,6 +36,7 @@ namespace customskin.Common.Skins
 		public IReadOnlyList<SkinRecord> TrashSkins => LoadTrashRecords();
 
 		private string StatePath => Path.Combine(RootPath, "state.json");
+		private string ReplacementsPath => Path.Combine(RootPath, "creator-replacements.json");
 
 		public override void PostSetupContent()
 		{
@@ -46,6 +49,7 @@ namespace customskin.Common.Skins
 			Directory.CreateDirectory(TrashPath);
 			CleanupInterruptedImports();
 			ReloadLibrary();
+			LoadCreatorReplacements();
 			LoadLegacySelection();
 		}
 
@@ -146,6 +150,9 @@ namespace customskin.Common.Skins
 		public bool TryGetSkin(string hash, out SkinRecord? skin)
 			=> skins.TryGetValue(hash, out skin);
 
+		internal string? ResolveCharacterSkinHash(string? hash)
+			=> SkinSelectionHistory.Resolve(hash, creatorReplacements, skins.ContainsKey);
+
 		public void ApplyCharacterSelection(SkinPlayer skinPlayer)
 		{
 			if (!skinPlayer.HasCharacterSelectionRecord)
@@ -157,10 +164,12 @@ namespace customskin.Common.Skins
 			}
 
 			string? hash = skinPlayer.SelectedSkinHash;
-			if (hash != null && skins.TryGetValue(hash, out SkinRecord? selected))
+			string? resolved = ResolveCharacterSkinHash(hash);
+			if (resolved != null && skins.TryGetValue(resolved, out SkinRecord? selected))
 			{
 				ModContent.GetInstance<SkinTextureSystem>().SetActive(selected);
 				SelectedSkin = selected;
+				if (resolved != hash) skinPlayer.SetSelectedSkinHash(resolved);
 				return;
 			}
 
@@ -186,18 +195,66 @@ namespace customskin.Common.Skins
 			return true;
 		}
 
-		internal bool RemoveCreatorGeneratedSkin(string hash)
+		internal bool RemoveCreatorGeneratedSkin(string hash, string replacementHash)
 		{
-			if (!skins.TryGetValue(hash, out SkinRecord? skin))
+			if (!skins.TryGetValue(hash, out SkinRecord? skin) || !skins.TryGetValue(replacementHash, out SkinRecord? replacement) ||
+				hash == replacementHash || !string.Equals(skin.Manifest.Id, replacement.Manifest.Id, StringComparison.Ordinal))
 				return false;
 			if (SelectedSkin?.Hash == hash)
 				throw new SkinPackageException("project.active", "The creator skin being replaced is still active.");
 
 			EnsureDirectChild(skin.DirectoryPath, SkinsPath);
+			// Save the link first. If it cannot be persisted, keep the old skin
+			// installed so a character with the old hash still has an appearance.
+			if (!RecordCreatorReplacement(hash, replacementHash)) return false;
 			ModContent.GetInstance<SkinTextureSystem>().RemoveCharacterPreview(hash);
 			Directory.Delete(skin.DirectoryPath, recursive: true);
 			skins.Remove(hash);
 			return true;
+		}
+
+		private void LoadCreatorReplacements()
+		{
+			creatorReplacements.Clear();
+			try
+			{
+				FileInfo file = new(ReplacementsPath);
+				if (!file.Exists) return;
+				if (file.Length > MaxReplacementHistoryBytes) throw new IOException("Creator replacement history is too large.");
+				var history = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllBytes(ReplacementsPath));
+				if (history == null) return;
+				foreach (var entry in history)
+					if (entry.Key != entry.Value && entry.Value != null && HashRegex().IsMatch(entry.Key) && HashRegex().IsMatch(entry.Value))
+						creatorReplacements[entry.Key] = entry.Value;
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+			{
+				Mod.Logger.Warn($"Could not load creator skin history: {e.Message}");
+			}
+		}
+
+		private bool RecordCreatorReplacement(string oldHash, string newHash)
+		{
+			try
+			{
+				var next = new Dictionary<string, string>(creatorReplacements, StringComparer.Ordinal);
+				foreach (string alias in next.Keys.ToArray())
+					if (next[alias] == oldHash) next[alias] = newHash;
+				next.Remove(newHash); // Reverting to an earlier revision makes it the live endpoint again.
+				next[oldHash] = newHash;
+				byte[] json = JsonSerializer.SerializeToUtf8Bytes(next);
+				if (json.Length > MaxReplacementHistoryBytes) return false;
+				string temporary = ReplacementsPath + ".tmp";
+				File.WriteAllBytes(temporary, json);
+				File.Move(temporary, ReplacementsPath, overwrite: true);
+				creatorReplacements = next;
+				return true;
+			}
+			catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+			{
+				Mod.Logger.Warn($"Keeping the previous creator skin because its history could not be saved: {e.Message}");
+				return false;
+			}
 		}
 
 		public void RestoreTrashSkin(SkinRecord trashSkin)
@@ -223,6 +280,7 @@ namespace customskin.Common.Skins
 		public override void Unload()
 		{
 			skins.Clear();
+			creatorReplacements.Clear();
 			SelectedSkin = null;
 			legacySelectedHash = null;
 		}
@@ -284,9 +342,10 @@ namespace customskin.Common.Skins
 			SkinManifest manifest = SkinManifestValidator.ParseAndNormalize(manifestBytes);
 			byte[] canonicalManifest = SkinManifestValidator.SerializeCanonical(manifest);
 			byte[] icon = ReadRgba(Path.Combine(directory, "pixels", "icon.rgba"), 80, 80);
-			byte[] head = ReadRgba(Path.Combine(directory, "pixels", "head.rgba"), 40, 1120);
-			byte[] body = ReadRgba(Path.Combine(directory, "pixels", "body.rgba"), 360, 224);
-			byte[] legs = ReadRgba(Path.Combine(directory, "pixels", "legs.rgba"), 40, 1120);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(manifest.Profile);
+			byte[] head = ReadRgba(Path.Combine(directory, "pixels", "head.rgba"), layout.Width, layout.VerticalHeight);
+			byte[] body = ReadRgba(Path.Combine(directory, "pixels", "body.rgba"), layout.BodyWidth, layout.BodyHeight);
+			byte[] legs = ReadRgba(Path.Combine(directory, "pixels", "legs.rgba"), layout.Width, layout.VerticalHeight);
 			string licensePath = Path.Combine(directory, "LICENSE.txt");
 			byte[]? license = null;
 			if (File.Exists(licensePath))

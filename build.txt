@@ -1,4 +1,4 @@
 displayName = CustomSkin 自定义皮肤
 author = Hayate
-version = 1.2.3
+version = 1.3.21
 buildIgnore = *.csproj, *.user, obj\*, bin\*, .vs\*, Tests\*, Properties\*, WorkshopDescriptions\*, tools\*, output\*, ThirdPartyNotices\Icons\source\*

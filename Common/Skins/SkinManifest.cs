@@ -11,6 +11,9 @@ namespace customskin.Common.Skins
 		public string Description { get; set; } = string.Empty;
 		public string? License { get; set; }
 		public SkinHideOptions Hide { get; set; } = new();
+		// Retain the serialized names to keep existing projects and hashes valid.
+		public SkinGripOffset[]? CopperBroadswordGrip { get; set; }
+		public SkinGripOffset[]? WeaponArmPreviewGrip { get; set; }
 	}
 
 	public sealed class SkinHideOptions

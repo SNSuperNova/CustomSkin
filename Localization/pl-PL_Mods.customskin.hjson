@@ -12,6 +12,11 @@ Configs: {
 			Tooltip: Ogranicza każdy znormalizowany zasób skórki przyjmowany przez serwer. Twardy limit protokołu wynosi 800 KiB.
 		}
 
+		MaxExpandedUploadKiB: {
+			Label: Limit przesyłania rozszerzonych skórek (KiB)
+			Tooltip: Dotyczy tylko skórek 64×80. Ustaw 0, aby wyłączyć ich przesyłanie.
+		}
+
 		MaxCachedResources: {
 			Label: Maksymalna liczba skórek w pamięci
 			Tooltip: Maksymalna liczba różnych skórek wieloosobowych przechowywanych podczas tej sesji serwera.
@@ -90,6 +95,27 @@ Network: {
 }
 
 UI: {
+	WeaponArmHoldExample: Ciągły chwyt (broń palna, łuki i niektóre kostury)
+	WeaponArmGuitarExample: Stellar Tune (trzymanie i gra)
+	BodyActionDownwardCast: Rzucanie zaklęcia ukośnie w dół
+	WeaponArmFrameExample:
+		'''
+		Klatka {0} · {1} · {2}
+		Przykład: {3}
+		'''
+	UpgradeCanvasPrompt: Utworzyć większą kopię? Oryginał pozostanie bez zmian.
+	KeepOriginalCanvas: Edytuj dalej oryginał (40×56)
+	NewStandardProject: Oryginalny rozmiar (40×56)
+	NewExpandedProject: Większe płótno (64×80)
+	GripCalibration: Chwyt broni wymachiwanej: Przeciągnij lub wybierz krzyżyk
+	ArmGripCalibration: Chwyt broni trzymanej w dłoni: Przeciągnij lub wybierz krzyżyk
+	ResetCurrentGrip: Zresetuj punkt mocowania broni
+	GripOffset: Przesunięcie chwytu: {0}, {1}
+	CreateExpandedCopy: Utwórz rozszerzoną kopię (64×80)
+	ExpandedCopyName: "{0} (rozszerzona kopia)"
+	CanvasGroundToggle: Pokaż linię podłoża
+	CanvasGroundLabel: Podłoże
+
 	Browser: {
 		Library: Biblioteka skórek
 		Projects: Projekty skórek
@@ -172,7 +198,7 @@ UI: {
 	EditorCopyNext: Kopiuj do następnej
 	// EditorImportSequence: Import Sequence {0}x{1}
 	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
-	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Arrange the frames horizontally at the current canvas size.
 	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
 	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
 	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.

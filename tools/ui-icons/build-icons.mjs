@@ -18,7 +18,7 @@ const commits = {
   health: 'd99f11de2fb66364d2e0fddbcc245e7235e7597a',
 };
 const lucideIcons = {
-  pencil: 'pencil', eraser: 'eraser', eyedropper: 'pipette', fill: 'paint-bucket',
+  pencil: 'pencil', sword: 'sword', eraser: 'eraser', eyedropper: 'pipette', fill: 'paint-bucket',
   line: 'slash', rectangle: 'square', ellipse: 'circle',
   'select-move': 'square-dashed-mouse-pointer', 'select-copy': 'copy-plus',
   save: 'save', export: 'file-output', reload: 'refresh-cw', exit: 'log-out',

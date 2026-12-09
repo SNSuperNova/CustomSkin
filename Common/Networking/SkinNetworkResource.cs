@@ -16,7 +16,9 @@ namespace customskin.Common.Networking
 		public const int BodyBytes = 360 * 224 * 4;
 		public const int LegsBytes = 40 * 1120 * 4;
 		public const int FixedPixelBytes = IconBytes + HeadBytes + BodyBytes + LegsBytes;
-		public const int MaxSerializedBytes = 800 * 1024;
+		public const int MaxStandardSerializedBytes = 800 * 1024;
+		public const int MaxSerializedBytes = 1664 * 1024;
+		public const int MinExpandedSerializedBytes = 13 + IconBytes + 64 * 80 * 76 * 4 + 1;
 
 		public required string Hash { get; init; }
 		public required SkinManifest Manifest { get; init; }
@@ -30,10 +32,11 @@ namespace customskin.Common.Networking
 		public static SkinNetworkResource FromStoredDirectory(string directory, string expectedHash)
 		{
 			byte[] manifest = ReadBounded(Path.Combine(directory, "manifest.json"), SkinPackageImporter.MaxManifestBytes);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(SkinManifestValidator.ParseAndNormalize(manifest).Profile);
 			byte[] icon = ReadExact(Path.Combine(directory, "pixels", "icon.rgba"), IconBytes);
-			byte[] head = ReadExact(Path.Combine(directory, "pixels", "head.rgba"), HeadBytes);
-			byte[] body = ReadExact(Path.Combine(directory, "pixels", "body.rgba"), BodyBytes);
-			byte[] legs = ReadExact(Path.Combine(directory, "pixels", "legs.rgba"), LegsBytes);
+			byte[] head = ReadExact(Path.Combine(directory, "pixels", "head.rgba"), layout.VerticalBytes);
+			byte[] body = ReadExact(Path.Combine(directory, "pixels", "body.rgba"), layout.BodyBytes);
+			byte[] legs = ReadExact(Path.Combine(directory, "pixels", "legs.rgba"), layout.VerticalBytes);
 			string licensePath = Path.Combine(directory, "LICENSE.txt");
 			byte[]? license = File.Exists(licensePath) ? ReadBounded(licensePath, SkinPackageImporter.MaxLicenseBytes, allowEmpty: true) : null;
 			return CreateAndValidate(manifest, icon, head, body, legs, license, expectedHash);
@@ -57,7 +60,8 @@ namespace customskin.Common.Networking
 					writer.Write(LicenseText);
 			}
 
-			if (stream.Length > MaxSerializedBytes)
+			int maximumSize = SkinCanvasProfile.FromId(Manifest.Profile).IsExpanded ? MaxSerializedBytes : MaxStandardSerializedBytes;
+			if (stream.Length > maximumSize)
 				throw new SkinPackageException("network.size", "Normalized skin resource exceeds the network size limit.");
 			return stream.ToArray();
 		}
@@ -83,15 +87,16 @@ namespace customskin.Common.Networking
 				if (licenseLength < -1 || licenseLength > SkinPackageImporter.MaxLicenseBytes)
 					throw new SkinPackageException("network.license", "Normalized license length is invalid.");
 
-				long expectedLength = Magic.Length + 1L + 4 + 4 + manifestLength + FixedPixelBytes + Math.Max(licenseLength, 0);
+				byte[] manifest = ReadExact(reader, manifestLength);
+				SkinCanvasProfile layout = SkinCanvasProfile.FromId(SkinManifestValidator.ParseAndNormalize(manifest).Profile);
+				long expectedLength = Magic.Length + 9L + manifestLength + IconBytes + 2L * layout.VerticalBytes + layout.BodyBytes + Math.Max(licenseLength, 0);
 				if (expectedLength != payload.Length)
 					throw new SkinPackageException("network.length", "Normalized skin resource fields do not match its total length.");
 
-				byte[] manifest = ReadExact(reader, manifestLength);
 				byte[] icon = ReadExact(reader, IconBytes);
-				byte[] head = ReadExact(reader, HeadBytes);
-				byte[] body = ReadExact(reader, BodyBytes);
-				byte[] legs = ReadExact(reader, LegsBytes);
+				byte[] head = ReadExact(reader, layout.VerticalBytes);
+				byte[] body = ReadExact(reader, layout.BodyBytes);
+				byte[] legs = ReadExact(reader, layout.VerticalBytes);
 				byte[]? license = licenseLength >= 0 ? ReadExact(reader, licenseLength) : null;
 				return CreateAndValidate(manifest, icon, head, body, legs, license, expectedHash);
 			}
@@ -112,10 +117,11 @@ namespace customskin.Common.Networking
 		{
 			if (!IsValidHash(expectedHash))
 				throw new SkinPackageException("network.hash", "Skin hash is invalid.");
-			if (icon.Length != IconBytes || head.Length != HeadBytes || body.Length != BodyBytes || legs.Length != LegsBytes)
-				throw new SkinPackageException("network.pixels", "Normalized skin resource has an invalid pixel length.");
-
 			SkinManifest manifest = SkinManifestValidator.ParseAndNormalize(manifestJson);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(manifest.Profile);
+			if (icon.Length != IconBytes || head.Length != layout.VerticalBytes ||
+				body.Length != layout.BodyBytes || legs.Length != layout.VerticalBytes)
+				throw new SkinPackageException("network.pixels", "Normalized skin resource has an invalid pixel length.");
 			byte[] canonicalManifest = SkinManifestValidator.SerializeCanonical(manifest);
 			if (!canonicalManifest.SequenceEqual(manifestJson))
 				throw new SkinPackageException("network.canonicalManifest", "Network manifest is not in canonical form.");

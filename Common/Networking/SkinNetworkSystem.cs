@@ -468,7 +468,7 @@ namespace customskin.Common.Networking
 			SkinNetworkPolicy policy = GetServerPolicy();
 			if (!policy.CanBeginUpload(hash, total))
 				throw new InvalidDataException("Upload is disabled, banned, or exceeds the server limit.");
-			incomingUploads[sender] = new PendingTransfer { Token = token, Hash = hash, Chunks = new ChunkTransfer(total, chunks, policy.MaxUploadBytes) };
+			incomingUploads[sender] = new PendingTransfer { Token = token, Hash = hash, Chunks = new ChunkTransfer(total, chunks, policy.GetUploadLimit(total)) };
 		}
 
 		private void ReceiveUploadChunk(BinaryReader reader, int sender)

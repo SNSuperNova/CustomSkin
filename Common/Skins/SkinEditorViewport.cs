@@ -9,11 +9,13 @@ namespace customskin.Common.Skins
 	public static class SkinEditorViewport
 	{
 		public static (float X, float Y) GetOrigin(float viewportX, float viewportY,
-			float viewportWidth, float viewportHeight, int zoom, float panX, float panY)
+			float viewportWidth, float viewportHeight, int zoom, float panX, float panY,
+			SkinCanvasProfile? layout = null)
 		{
 			int scale = Math.Clamp(zoom, 1, 32);
-			return (viewportX + (viewportWidth - SkinEditorDocument.CellWidth * scale) / 2f + panX * scale,
-				viewportY + (viewportHeight - SkinEditorDocument.CellHeight * scale) / 2f + panY * scale);
+			layout ??= SkinCanvasProfile.Standard;
+			return (viewportX + (viewportWidth - layout.Width * scale) / 2f + panX * scale,
+				viewportY + (viewportHeight - layout.Height * scale) / 2f + panY * scale);
 		}
 
 		/// <summary>Keeps the continuous source coordinate under the cursor stationary.</summary>
@@ -30,7 +32,7 @@ namespace customskin.Common.Skins
 
 		public static bool TryGetPixel(float viewportX, float viewportY,
 			float viewportWidth, float viewportHeight, int zoom, float panX, float panY,
-			float mouseX, float mouseY, bool mirror, out int x, out int y)
+			float mouseX, float mouseY, bool mirror, out int x, out int y, SkinCanvasProfile? layout = null)
 		{
 			x = y = -1;
 			if (viewportWidth <= 0 || viewportHeight <= 0 ||
@@ -38,12 +40,13 @@ namespace customskin.Common.Skins
 				mouseX >= viewportX + viewportWidth || mouseY >= viewportY + viewportHeight)
 				return false;
 			int scale = Math.Clamp(zoom, 1, 32);
-			(float originX, float originY) = GetOrigin(viewportX, viewportY, viewportWidth, viewportHeight, scale, panX, panY);
+			layout ??= SkinCanvasProfile.Standard;
+			(float originX, float originY) = GetOrigin(viewportX, viewportY, viewportWidth, viewportHeight, scale, panX, panY, layout);
 			int visualX = (int)MathF.Floor((mouseX - originX) / scale);
 			int visualY = (int)MathF.Floor((mouseY - originY) / scale);
-			if ((uint)visualX >= SkinEditorDocument.CellWidth || (uint)visualY >= SkinEditorDocument.CellHeight)
+			if ((uint)visualX >= layout.Width || (uint)visualY >= layout.Height)
 				return false;
-			x = mirror ? SkinEditorDocument.CellWidth - 1 - visualX : visualX;
+			x = mirror ? layout.Width - 1 - visualX : visualX;
 			y = visualY;
 			return true;
 		}

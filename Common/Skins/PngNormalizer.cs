@@ -26,10 +26,11 @@ namespace customskin.Common.Skins
 				throw new InvalidOperationException("Skin image normalization is client-only.");
 
 			byte[] manifest = SkinManifestValidator.SerializeCanonical(package.Manifest);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(package.Manifest.Profile);
 			byte[] icon = DecodeRgba(package.IconPng, 80, 80);
-			byte[] head = DecodeRgba(package.HeadPng, 40, 1120);
-			byte[] body = DecodeRgba(package.BodyPng, 360, 224);
-			byte[] legs = DecodeRgba(package.LegsPng, 40, 1120);
+			byte[] head = DecodeRgba(package.HeadPng, layout.Width, layout.VerticalHeight);
+			byte[] body = DecodeRgba(package.BodyPng, layout.BodyWidth, layout.BodyHeight);
+			byte[] legs = DecodeRgba(package.LegsPng, layout.Width, layout.VerticalHeight);
 			byte[]? license = SkinTextNormalizer.NormalizeLicense(package.LicenseText);
 
 			return new NormalizedSkinPackage

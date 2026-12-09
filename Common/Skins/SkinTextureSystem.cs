@@ -27,6 +27,9 @@ namespace customskin.Common.Skins
 			internal bool IsDisposed => disposed;
 
 			public required string Hash { get; init; }
+			public required SkinCanvasProfile Layout { get; init; }
+			public SkinGripOffset[]? GripOffsets { get; init; }
+			public SkinGripOffset[]? WeaponArmGripOffsets { get; init; }
 			public required Texture2D Head { get; init; }
 			public required Texture2D Body { get; init; }
 			public required Texture2D Legs { get; init; }
@@ -107,7 +110,7 @@ namespace customskin.Common.Skins
 			if (lastBrowserPreviewLoadTick == updateTick) return null;
 			lastBrowserPreviewLoadTick = updateTick;
 			NormalizedSkinPackage skin = loader();
-			return CreateTextureSet(skin.Hash, skin.HeadRgba, skin.BodyRgba, skin.LegsRgba);
+			return CreateTextureSet(skin.Hash, SkinCanvasProfile.FromId(skin.Manifest.Profile), skin.HeadRgba, skin.BodyRgba, skin.LegsRgba, skin.Manifest.CopperBroadswordGrip);
 		}
 
 		public TextureSet? GetCreatorPreview(string hash)
@@ -127,7 +130,7 @@ namespace customskin.Common.Skins
 			if (creatorPreview?.Hash == skin.Hash)
 				return;
 
-			TextureSet next = CreateTextureSet(skin.Hash, skin.HeadRgba, skin.BodyRgba, skin.LegsRgba);
+			TextureSet next = CreateTextureSet(skin.Hash, SkinCanvasProfile.FromId(skin.Manifest.Profile), skin.HeadRgba, skin.BodyRgba, skin.LegsRgba, skin.Manifest.CopperBroadswordGrip);
 			TextureSet? previous = creatorPreview;
 			creatorPreview = next;
 			previous?.Dispose();
@@ -143,20 +146,20 @@ namespace customskin.Common.Skins
 		public TextureSet? GetEditorPreview(string key)
 			=> editorPreview?.Hash == key ? editorPreview : null;
 
-		public void SetEditorPreview(string key, byte[] headBytes, byte[] bodyBytes, byte[] legsBytes)
+		public void SetEditorPreview(string key, SkinCanvasProfile layout, byte[] headBytes, byte[] bodyBytes, byte[] legsBytes)
 		{
-			if (editorPreview?.Hash != key)
+			if (editorPreview?.Hash != key || editorPreview.Layout != layout)
 			{
-				TextureSet next = CreateTextureSet(key, headBytes, bodyBytes, legsBytes);
+				TextureSet next = CreateTextureSet(key, layout, headBytes, bodyBytes, legsBytes);
 				TextureSet? previous = editorPreview;
 				editorPreview = next;
 				previous?.Dispose();
 				return;
 			}
 
-			editorPreview.Head.SetData(ToColors(headBytes, 40, 1120));
-			editorPreview.Body.SetData(ToColors(bodyBytes, 360, 224));
-			editorPreview.Legs.SetData(ToColors(legsBytes, 40, 1120));
+			editorPreview.Head.SetData(ToColors(headBytes, layout.Width, layout.VerticalHeight));
+			editorPreview.Body.SetData(ToColors(bodyBytes, layout.BodyWidth, layout.BodyHeight));
+			editorPreview.Legs.SetData(ToColors(legsBytes, layout.Width, layout.VerticalHeight));
 		}
 
 		public void ClearEditorPreview()
@@ -171,40 +174,14 @@ namespace customskin.Common.Skins
 			if (Active?.Hash == skin.Hash)
 				return;
 
-			Texture2D? head = null;
-			Texture2D? body = null;
-			Texture2D? legs = null;
-			try
-			{
-				head = LoadTexture(Path.Combine(skin.DirectoryPath, "pixels", "head.rgba"), 40, 1120);
-				body = LoadTexture(Path.Combine(skin.DirectoryPath, "pixels", "body.rgba"), 360, 224);
-				legs = LoadTexture(Path.Combine(skin.DirectoryPath, "pixels", "legs.rgba"), 40, 1120);
-				TextureSet next = new()
-				{
-					Hash = skin.Hash,
-					Head = head,
-					Body = body,
-					Legs = legs,
-					TextureDisposer = DisposeTexture
-				};
-
-				head = body = legs = null;
-				TextureSet? previous = Active;
-				Active = next;
-				previous?.Dispose();
-				if (creatorPreview?.Hash == next.Hash)
-					ClearCreatorPreview();
-			}
-			finally
-			{
-				if (head != null)
-					DisposeTexture(head);
-				if (body != null)
-					DisposeTexture(body);
-				if (legs != null)
-					DisposeTexture(legs);
-			}
+			TextureSet next = CreateTextureSet(skin);
+			TextureSet? previous = Active;
+			Active = next;
+			previous?.Dispose();
+			if (creatorPreview?.Hash == next.Hash)
+				ClearCreatorPreview();
 		}
+
 
 		public void ClearActive()
 		{
@@ -220,7 +197,8 @@ namespace customskin.Common.Skins
 			if (remotePlayers.TryGetValue(playerIndex, out TextureSet? current) && current.Hash == resource.Hash)
 				return;
 
-			TextureSet next = CreateTextureSet(resource.Hash, resource.HeadRgba, resource.BodyRgba, resource.LegsRgba);
+			TextureSet next = CreateTextureSet(resource.Hash, SkinCanvasProfile.FromId(resource.Manifest.Profile), resource.HeadRgba, resource.BodyRgba, resource.LegsRgba,
+				resource.Manifest.CopperBroadswordGrip, resource.Manifest.WeaponArmPreviewGrip);
 			if (remotePlayers.Remove(playerIndex, out TextureSet? previous))
 				previous.Dispose();
 			remotePlayers[playerIndex] = next;
@@ -286,26 +264,23 @@ namespace customskin.Common.Skins
 			}).GetAwaiter().GetResult();
 		}
 
-		private Texture2D LoadTexture(string path, int width, int height)
-		{
-			int expectedBytes = checked(width * height * 4);
-			FileInfo file = new(path);
-			if (!file.Exists || file.Length != expectedBytes)
-				throw new SkinPackageException("repository.texture", $"Stored RGBA data has invalid length: {path}.");
-			return LoadTexture(File.ReadAllBytes(path), width, height);
-		}
 
-		private TextureSet CreateTextureSet(string hash, byte[] headBytes, byte[] bodyBytes, byte[] legsBytes)
+		private TextureSet CreateTextureSet(string hash, SkinCanvasProfile layout, byte[] headBytes, byte[] bodyBytes, byte[] legsBytes,
+			SkinGripOffset[]? grips = null, SkinGripOffset[]? weaponArmGrips = null)
 		{
 			Texture2D? head = null;
 			Texture2D? body = null;
 			Texture2D? legs = null;
 			try
 			{
-				head = LoadTexture(headBytes, 40, 1120);
-				body = LoadTexture(bodyBytes, 360, 224);
-				legs = LoadTexture(legsBytes, 40, 1120);
-				TextureSet result = new() { Hash = hash, Head = head, Body = body, Legs = legs, TextureDisposer = DisposeTexture };
+				head = LoadTexture(headBytes, layout.Width, layout.VerticalHeight);
+				body = LoadTexture(bodyBytes, layout.BodyWidth, layout.BodyHeight);
+				legs = LoadTexture(legsBytes, layout.Width, layout.VerticalHeight);
+				TextureSet result = new()
+				{
+					Hash = hash, Layout = layout, GripOffsets = grips, WeaponArmGripOffsets = weaponArmGrips,
+					Head = head, Body = body, Legs = legs, TextureDisposer = DisposeTexture
+				};
 				head = body = legs = null;
 				return result;
 			}
@@ -319,10 +294,12 @@ namespace customskin.Common.Skins
 
 		private TextureSet CreateTextureSet(SkinRecord skin)
 		{
-			byte[] head = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "head.rgba"), 40, 1120);
-			byte[] body = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "body.rgba"), 360, 224);
-			byte[] legs = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "legs.rgba"), 40, 1120);
-			return CreateTextureSet(skin.Hash, head, body, legs);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(skin.Manifest.Profile);
+			byte[] head = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "head.rgba"), layout.Width, layout.VerticalHeight);
+			byte[] body = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "body.rgba"), layout.BodyWidth, layout.BodyHeight);
+			byte[] legs = ReadTextureBytes(Path.Combine(skin.DirectoryPath, "pixels", "legs.rgba"), layout.Width, layout.VerticalHeight);
+			return CreateTextureSet(skin.Hash, layout, head, body, legs,
+				skin.Manifest.CopperBroadswordGrip, skin.Manifest.WeaponArmPreviewGrip);
 		}
 
 		private static byte[] ReadTextureBytes(string path, int width, int height)

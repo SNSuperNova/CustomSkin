@@ -19,7 +19,7 @@ using Terraria.Utilities.FileBrowser;
 
 namespace customskin.Common.UI
 {
-internal sealed partial class SkinPixelEditorUI : UIState
+	internal sealed partial class SkinPixelEditorUI : SkinTooltipState
 	{
 		private static readonly string[] AnimationStates =
 		{
@@ -54,8 +54,12 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		private bool ownsSinglePlayerPause;
 		private bool pauseStateBeforeEditor;
 		private readonly string editorPreviewKey = $"editor-{Guid.NewGuid():N}";
-		private Player? actionPreviewPlayer;
 		private SkinPlayer? actionPreviewSkinPlayer;
+		private SkinPlayer? upwardPreviewSkinPlayer;
+		private string? previewState;
+		private WeaponArmExample previewExample;
+		private bool previewDownwardStaff;
+		private ulong previewStartedAt;
 		private long actionPreviewRevision = -1;
 
 		private SkinCreatorSystem Creator => ModContent.GetInstance<SkinCreatorSystem>();
@@ -128,6 +132,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				CancelFloatingSelection();
 				return true;
 			}
+			if (canvas.GripMode) { canvas.GripMode = false; return true; }
 			EndStroke();
 			if (!document.IsDirty)
 				return false;
@@ -145,29 +150,52 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			});
 			panel.Append(floatingPreview);
 			RefreshActionPreviewTexture();
-			actionPreviewPlayer = Main.LocalPlayer.SerializedClone();
-			actionPreviewPlayer.dead = false; actionPreviewPlayer.active = true; actionPreviewPlayer.direction = 1;
-			actionPreviewPlayer.inventory[0].SetDefaults(ItemID.CopperBroadsword); actionPreviewPlayer.selectedItem = 0;
-			Main.instance.LoadItem(ItemID.CopperBroadsword);
-			actionPreviewSkinPlayer = actionPreviewPlayer.GetModPlayer<SkinPlayer>();
-			actionPreviewSkinPlayer.IsManagerPreview = true; actionPreviewSkinPlayer.IsEditorActionPreview = true;
-			actionPreviewSkinPlayer.EditorPreviewKey = editorPreviewKey; actionPreviewSkinPlayer.EditorPreviewState = Pose.State;
-			floatingPreview.SetPlayer(actionPreviewPlayer);
+			Player horizontal = CreatePreviewPlayer(false, out SkinPlayer horizontalSkin);
+			Player upward = CreatePreviewPlayer(true, out SkinPlayer upwardSkin);
+			actionPreviewSkinPlayer = horizontalSkin;
+			upwardPreviewSkinPlayer = upwardSkin;
+			floatingPreview.SetPlayers(horizontal, upward);
+			UpdateActionPreview();
+		}
+
+		private Player CreatePreviewPlayer(bool aimUp, out SkinPlayer skin)
+		{
+			Player player = Main.LocalPlayer.SerializedClone();
+			player.dead = false; player.active = true;
+			player.direction = 1; player.gravDir = 1f; player.whoAmI = -1;
+			skin = player.GetModPlayer<SkinPlayer>();
+			skin.IsManagerPreview = true; skin.IsEditorActionPreview = true;
+			skin.EditorPreviewKey = editorPreviewKey;
+			skin.EditorPreviewAimUp = aimUp;
+			skin.EditorGrip = document.GetGrip;
+			return player;
 		}
 
 		private void UpdateActionPreview()
 		{
 			RefreshActionPreviewTexture();
-			if (actionPreviewPlayer == null || actionPreviewSkinPlayer == null)
-				return;
-			actionPreviewSkinPlayer.EditorPreviewState = Pose.State;
-			Item weapon = actionPreviewPlayer.inventory[actionPreviewPlayer.selectedItem];
-			actionPreviewPlayer.itemAnimationMax = Math.Max(1, weapon.useAnimation);
-			actionPreviewPlayer.itemTimeMax = Math.Max(1, weapon.useTime);
-			bool showWeapon = SkinPlayer.ShowsEditorPreviewWeapon(Pose.State);
-			actionPreviewPlayer.itemAnimation = showWeapon ? Math.Max(1, actionPreviewPlayer.itemAnimationMax / 2) : 0;
-			actionPreviewPlayer.itemTime = showWeapon ? Math.Max(1, actionPreviewPlayer.itemTimeMax / 2) : 0;
-			actionPreviewPlayer.itemLocation = actionPreviewPlayer.Center;
+			if (actionPreviewSkinPlayer == null || upwardPreviewSkinPlayer == null) return;
+			string state = Pose.State;
+			WeaponArmExample example = state == "weapon-arm" ? SkinEditorAnimationGroups.ExampleFor(Pose) : WeaponArmExample.Megashark;
+			bool downwardStaff = SkinEditorPreviewMotion.IsDownwardStaffPose(Pose);
+			if (previewState != state || previewExample != example || previewDownwardStaff != downwardStaff)
+			{
+				previewState = state;
+				previewExample = example;
+				previewDownwardStaff = downwardStaff;
+				previewStartedAt = Main.GameUpdateCount;
+			}
+			UpdateClone(actionPreviewSkinPlayer);
+			UpdateClone(upwardPreviewSkinPlayer);
+			floatingPreview.SetStacked(state == "weapon-arm");
+
+			void UpdateClone(SkinPlayer skin)
+			{
+				skin.EditorPreviewState = state;
+				skin.EditorWeaponArmExample = example;
+				skin.EditorPreviewDownwardStaff = downwardStaff;
+				skin.EditorPreviewStartedAt = previewStartedAt;
+			}
 		}
 
 		private void RefreshActionPreviewTexture()
@@ -175,7 +203,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			if (actionPreviewRevision == document.ContentRevision)
 				return;
 			ModContent.GetInstance<SkinTextureSystem>().SetEditorPreview(editorPreviewKey,
-				document.CopyHeadRgba(), document.CopyBodyRgba(), document.CopyLegsRgba());
+				document.Layout, document.CopyHeadRgba(), document.CopyBodyRgba(), document.CopyLegsRgba());
 			actionPreviewRevision = document.ContentRevision;
 		}
 
@@ -216,7 +244,18 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			if (control && Pressed(keys, Keys.Z)) Undo();
 			if (control && Pressed(keys, Keys.Y)) Redo();
 			if (control && Pressed(keys, Keys.S)) Save(apply: false);
-			if (!control && referenceImage != null)
+			if (canvas.GripMode)
+			{
+				if (Pressed(keys, Keys.Escape)) canvas.GripMode = false;
+				else if (!control && canvas.HasGripKeyboardFocus)
+				{
+					if (Pressed(keys, Keys.Left)) canvas.NudgeGrip(-1, 0);
+					if (Pressed(keys, Keys.Right)) canvas.NudgeGrip(1, 0);
+					if (Pressed(keys, Keys.Up)) canvas.NudgeGrip(0, -1);
+					if (Pressed(keys, Keys.Down)) canvas.NudgeGrip(0, 1);
+				}
+			}
+			if (!control && !canvas.HasGripKeyboardFocus && referenceImage != null)
 				HandleReferenceMovement(keys, shift ? 5 : 1);
 			else
 				referenceMoveRepeatTicks = 0;
@@ -277,19 +316,44 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		{
 			frameHost.RemoveAllChildren();
 			var frames = GetGroupFrames(Pose.State);
+			bool weaponArms = Pose.State == "weapon-arm";
+			bool bodyAction = Pose.State == "body-action";
+			bool iconFrames = weaponArms || bodyAction;
 			for (int index = 0; index < frames.Count; index++)
 			{
 				(int globalIndex, SkinEditorPose framePose) = frames[index];
+				if (iconFrames)
+				{
+					int itemType = SkinPlayer.GetEditorPreviewWeaponType(framePose);
+					string itemName = Lang.GetItemNameValue(itemType);
+					string hint = bodyAction ? $"{PoseName(framePose)} · {itemName}" +
+						(SkinEditorPreviewMotion.IsDownwardStaffPose(framePose) ? $" · {UiText("BodyActionDownwardCast")}" : "") :
+						Language.GetTextValue("Mods.customskin.UI.WeaponArmFrameExample",
+							index + 1, itemName, FrameButtonName(framePose, index),
+							UiText(index == 0 ? "WeaponArmHoldExample" : "WeaponArmGuitarExample"));
+					AddWeaponFrameButton(itemType, index * 42, (index + 1).ToString(), hint,
+						() => settings.PoseIndex == globalIndex, () => SelectFrame(globalIndex));
+					continue;
+				}
 				var button = StyledPercentButton((index + 1).ToString(), 0, 1, index * 30, globalIndex == settings.PoseIndex);
 				button.Height.Set(27, 0);
 				button.OnLeftClick += (_, _) => SelectFrame(globalIndex);
-				button.OnUpdate += _ => { if (button.IsMouseHovering) UICommon.TooltipMouseText(PoseName(framePose)); };
+				if (button is SkinEditorTextButton textButton) textButton.Tooltip = () => PoseName(framePose);
 				frameHost.Append(button);
 			}
+			RefreshGripResetButton();
 			int current = frames.ToList().FindIndex(frame => frame.GlobalIndex == settings.PoseIndex);
 			ApplyReferenceActionStyle(copyPreviousButton, current > 0);
 			ApplyReferenceActionStyle(copyNextButton, current < frames.Count - 1);
 			frameHost.Recalculate();
+		}
+
+		private void AddWeaponFrameButton(int itemType, int y, string? badge, string hint, Func<bool> selected, Action click)
+		{
+			SkinEditorWeaponFrameButton button = new(itemType, badge, hint, selected)
+			{ Top = new StyleDimension(y, 0), Width = new StyleDimension(-2, 1), Height = new StyleDimension(37, 0) };
+			button.OnLeftClick += (_, _) => click();
+			frameHost.Append(button);
 		}
 
 		private void SelectAnimationGroup(string state)
@@ -299,6 +363,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			EndStroke();
 			canvas.CancelShape();
 			settings.PoseIndex = GetGroupFrames(state)[0].GlobalIndex;
+			canvas.RestoreGripDefault();
 			pendingDiscard = false;
 			BuildAnimationGroupButtons();
 			BuildFrameButtons();
@@ -366,8 +431,8 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			SkinEditorPart part = activePart;
 			SkinEditorGender gender = settings.Gender;
 			IReadOnlyList<(int GlobalIndex, SkinEditorPose Pose)> frames = GetGroupFrames(state);
-			int expectedWidth = checked(frames.Count * SkinEditorDocument.CellWidth);
-			int expectedHeight = SkinEditorDocument.CellHeight;
+			int expectedWidth = checked(frames.Count * document.Layout.Width);
+			int expectedHeight = document.Layout.Height;
 			try
 			{
 				string title = Language.GetTextValue("Mods.customskin.UI.EditorSequenceDialogTitle",
@@ -439,16 +504,22 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				("highlight", UiText("EditorHighlightPart"), () => settings.HighlightSelectedPart, null, () => settings.HighlightSelectedPart = !settings.HighlightSelectedPart),
 				("grid", UiText("EditorGrid"), () => settings.ShowGrid, null, () => settings.ShowGrid = !settings.ShowGrid),
 				("background", WorkspaceText("Checkerboard"), () => settings.ShowBackground, null, () => settings.ShowBackground = !settings.ShowBackground),
+				("minimize", UiText("CanvasGroundToggle"), () => settings.ShowGroundLine, null, () => settings.ShowGroundLine = !settings.ShowGroundLine),
+				("sword", UiText("GripCalibration"), () => canvas.GripMode, () => canvas.CanCalibrateGrip && !canvas.HasFloatingSelection,
+					() => { EndStroke(); canvas.CancelShape(); canvas.GripMode = !canvas.GripMode; }),
 				("fit", WorkspaceText("FitCanvas"), () => false, null, () => canvas.FitToViewport()),
 				("check", WorkspaceText("SelectionConfirm"), () => canvas.HasFloatingSelection, () => canvas.HasFloatingSelection, CommitFloatingSelection),
 				("cancel", WorkspaceText("SelectionCancel"), () => false, () => canvas.HasFloatingSelection, CancelFloatingSelection)
 			};
+			if (!document.Layout.IsExpanded)
+				controls = controls.Where(control => control.Icon != "sword").ToArray();
 			// Keep selection actions on the canvas itself, with stable positions even
 			// before a selection is made. Percentage cells cannot collide on resize.
 			for (int index = 0; index < controls.Length; index++)
 			{
 				var control = controls[index];
-				SkinEditorIconButton button = new(control.Icon, () => control.Hint, control.Selected, control.Enabled)
+				SkinEditorIconButton button = new(control.Icon, () => control.Icon == "sword"
+					? UiText(Pose.State == "weapon-arm" ? "ArmGripCalibration" : "GripCalibration") : control.Hint, control.Selected, control.Enabled)
 				{ Left = new StyleDimension(0, index / (float)controls.Length), Width = new StyleDimension(-4, 1f / controls.Length), Height = new StyleDimension(34, 0) };
 				button.OnLeftClick += (_, _) =>
 				{
@@ -1478,6 +1549,25 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		private bool panning;
 		private Vector2 panMouse;
 		private bool suppressDrawingUntilRelease;
+		private bool gripMode, draggingGrip, gripKeyboardFocus;
+		private Vector2 gripDragMouse;
+		private SkinGripOffset gripDragStart;
+		private SkinEditorPose? gripDragPose;
+		public bool CanCalibrateGrip => SkinWeaponGrip.ShowsByDefault(document.Layout, pose());
+		public bool HasGripKeyboardFocus => GripMode && gripKeyboardFocus;
+		public bool GripMode
+		{
+			get => gripMode && CanCalibrateGrip;
+			set { gripMode = value; draggingGrip = gripKeyboardFocus = false; }
+		}
+		public void RestoreGripDefault() => GripMode = CanCalibrateGrip;
+		public void NudgeGrip(int visualDx, int dy)
+		{
+			if (!GripMode) return;
+			int frame = SkinWeaponGrip.PreviewFrame(pose());
+			SkinGripOffset grip = document.GetGrip(frame);
+			document.SetGrip(frame, grip.X + (settings.MirrorPreview ? -visualDx : visualDx), grip.Y + dy);
+		}
 		public Func<bool>? InputBlocked { get; set; }
 		public bool HasShapePreview => shapeDragging;
 		public void CancelShape() { shapeDragging = false; suppressDrawingUntilRelease = Main.mouseLeft; }
@@ -1491,7 +1581,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		public void FitToViewport()
 		{
 			var bounds = GetDimensions();
-			settings.Zoom = Math.Clamp((int)Math.Min((bounds.Width - 16) / SkinEditorDocument.CellWidth, (bounds.Height - 16) / SkinEditorDocument.CellHeight), 1, 32);
+			settings.Zoom = Math.Clamp((int)Math.Min((bounds.Width - 16) / document.Layout.Width, (bounds.Height - 16) / document.Layout.Height), 1, 32);
 			settings.CanvasPanX = settings.CanvasPanY = 0;
 		}
 		private byte[]? cachedComposite;
@@ -1522,6 +1612,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			this.colorPicked = colorPicked;
 			this.selectionChanged = selectionChanged;
 			OverflowHidden = true;
+			RestoreGripDefault();
 		}
 
 		public bool HasFloatingSelection => floatingSelection != null;
@@ -1530,9 +1621,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		{
 			if (floatingSelection == null) return;
 			floatingSelection.DestinationX = Math.Clamp(floatingSelection.DestinationX + deltaX,
-				-floatingSelection.Width + 1, SkinEditorDocument.CellWidth - 1);
+				-floatingSelection.Width + 1, document.Layout.Width - 1);
 			floatingSelection.DestinationY = Math.Clamp(floatingSelection.DestinationY + deltaY,
-				-floatingSelection.Height + 1, SkinEditorDocument.CellHeight - 1);
+				-floatingSelection.Height + 1, document.Layout.Height - 1);
 		}
 
 		public bool CommitFloatingSelection()
@@ -1567,7 +1658,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			if (!Main.hasFocus)
 			{
 				if (drawing) FinishStroke();
-				CancelShape(); panning = draggingSelection = false;
+				CancelShape(); panning = draggingSelection = draggingGrip = false;
 				if (floatingSelection == null) selecting = false;
 				previousLeft = left; return;
 			}
@@ -1576,7 +1667,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				Main.LocalPlayer.mouseInterface = true;
 				PlayerInput.LockVanillaMouseScroll("CustomSkinEditor");
 				int wheel = PlayerInput.ScrollWheelDeltaForUI;
-				if (wheel != 0 && !shapeDragging && !drawing && !panning)
+				if (wheel != 0 && !shapeDragging && !drawing && !panning && !draggingGrip)
 				{
 					Rectangle bounds = GetViewportBounds();
 					int next = Math.Clamp(settings.Zoom + Math.Sign(wheel), 1, 32);
@@ -1591,6 +1682,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			{
 				if (drawing) FinishStroke();
 				CancelShape();
+				draggingGrip = false;
 				Vector2 mouse = SkinEditorInput.Mouse;
 				if (panning)
 				{
@@ -1618,7 +1710,12 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			{
 				if (drawing) FinishStroke();
 				if (floatingSelection == null) selecting = false;
-				draggingSelection = false;
+				draggingSelection = draggingGrip = false;
+				previousLeft = left; return;
+			}
+			if (!CanCalibrateGrip) GripMode = false;
+			if (GripMode && floatingSelection == null && !selecting && HandleGripInput(left, hovered))
+			{
 				previousLeft = left; return;
 			}
 			if (settings.Tool is SkinEditorTool.RectangleMove or SkinEditorTool.RectangleCopy)
@@ -1669,8 +1766,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			Vector2 mouse = SkinEditorInput.Mouse;
 			int x = (int)MathF.Floor((mouse.X - rectangle.X) / settings.Zoom);
 			int y = (int)MathF.Floor((mouse.Y - rectangle.Y) / settings.Zoom);
-			if (settings.MirrorPreview) x = SkinEditorDocument.CellWidth - 1 - x;
-			x = Math.Clamp(x, -160, 200); y = Math.Clamp(y, -224, 280);
+			if (settings.MirrorPreview) x = document.Layout.Width - 1 - x;
+			x = Math.Clamp(x, -4 * document.Layout.Width, 5 * document.Layout.Width);
+			y = Math.Clamp(y, -4 * document.Layout.Height, 5 * document.Layout.Height);
 			if (Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift))
 			{
 				int dx = x - shapeStartX, dy = y - shapeStartY;
@@ -1716,9 +1814,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				if (left && draggingSelection && TryMouseVisualPixel(out int dragX, out int dragY))
 				{
 					floatingSelection.DestinationX = Math.Clamp(dragX - selectionDragOffsetX,
-						-floatingSelection.Width + 1, SkinEditorDocument.CellWidth - 1);
+						-floatingSelection.Width + 1, document.Layout.Width - 1);
 					floatingSelection.DestinationY = Math.Clamp(dragY - selectionDragOffsetY,
-						-floatingSelection.Height + 1, SkinEditorDocument.CellHeight - 1);
+						-floatingSelection.Height + 1, document.Layout.Height - 1);
 				}
 				if (!left) draggingSelection = false;
 				return;
@@ -1757,7 +1855,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				for (int x = 0; x < width; x++)
 				{
 					int visualX = left + x;
-					int sourceX = settings.MirrorPreview ? SkinEditorDocument.CellWidth - 1 - visualX : visualX;
+					int sourceX = settings.MirrorPreview ? document.Layout.Width - 1 - visualX : visualX;
 					SkinEditorColor color = document.ReadTargetPixel(part(), pose(), settings.Gender, sourceX, top + y);
 					pixels[y * width + x] = color;
 					hasVisiblePixel |= color.A > 0;
@@ -1793,7 +1891,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			Rectangle bounds = dimensions.ToRectangle();
 			spriteBatch.Draw(TextureAssets.MagicPixel.Value, bounds, new Color(14, 19, 36, 245));
 			Rectangle canvas = GetCanvasRectangle();
-			int zoom = Math.Max(1, canvas.Width / SkinEditorDocument.CellWidth);
+			int zoom = Math.Max(1, canvas.Width / document.Layout.Width);
 			SkinEditorPose currentPose = pose();
 			if (cachedComposite == null || !ReferenceEquals(cachedPose, currentPose) || cachedGender != settings.Gender ||
 				cachedMirror != settings.MirrorPreview || cachedOnlySelectedPart != settings.OnlySelectedPart ||
@@ -1809,18 +1907,24 @@ internal sealed partial class SkinPixelEditorUI : UIState
 				cachedPart = part();
 				cachedRevision = document.ContentRevision;
 			}
-			byte[] composite = cachedComposite;
-			for (int y = 0; y < SkinEditorDocument.CellHeight; y++)
+			if (settings.ShowBackground)
 			{
-				for (int x = 0; x < SkinEditorDocument.CellWidth; x++)
+				const int step = SkinCanvasProfile.GridStep;
+				int size = step * zoom;
+				for (int y = 0; y < document.Layout.Height; y += step)
+				for (int x = 0; x < document.Layout.Width; x += step)
+				{
+					Color checker = SkinCanvasProfile.IsLightChecker(x, y) ? new Color(75, 79, 96) : new Color(55, 59, 76);
+					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X + x * zoom, canvas.Y + y * zoom, size, size), checker);
+				}
+			}
+			byte[] composite = cachedComposite;
+			for (int y = 0; y < document.Layout.Height; y++)
+			{
+				for (int x = 0; x < document.Layout.Width; x++)
 				{
 					Rectangle pixel = new(canvas.X + x * zoom, canvas.Y + y * zoom, zoom, zoom);
-					if (settings.ShowBackground)
-					{
-						Color checker = ((x + y) & 1) == 0 ? new Color(55, 59, 76) : new Color(75, 79, 96);
-						spriteBatch.Draw(TextureAssets.MagicPixel.Value, pixel, checker);
-					}
-					int offset = (y * SkinEditorDocument.CellWidth + x) * 4;
+					int offset = (y * document.Layout.Width + x) * 4;
 					if (composite[offset + 3] != 0)
 						spriteBatch.Draw(TextureAssets.MagicPixel.Value, pixel,
 							new Color(composite[offset], composite[offset + 1], composite[offset + 2], composite[offset + 3]));
@@ -1830,9 +1934,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			if (currentReference != null && settings.ReferenceVisible)
 			{
 				SkinReferenceFrameSettings frame = referenceFrame();
-				for (int y = 0; y < SkinEditorDocument.CellHeight; y++)
+				for (int y = 0; y < document.Layout.Height; y++)
 				{
-					for (int x = 0; x < SkinEditorDocument.CellWidth; x++)
+					for (int x = 0; x < document.Layout.Width; x++)
 					{
 						if (!currentReference.TryReadCanvasPixel(x, y, frame.OffsetX, frame.OffsetY, frame.Mirror, out SkinEditorColor source) || source.A == 0)
 							continue;
@@ -1846,22 +1950,114 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			if (settings.ShowGrid && zoom >= 4)
 			{
 				Color grid = new(0, 0, 0, 80);
-				for (int x = 0; x <= SkinEditorDocument.CellWidth; x++)
+				for (int x = 0; x <= document.Layout.Width; x += SkinCanvasProfile.GridStep)
 					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X + x * zoom, canvas.Y, 1, canvas.Height), grid);
-				for (int y = 0; y <= SkinEditorDocument.CellHeight; y++)
+				for (int y = 0; y <= document.Layout.Height; y += SkinCanvasProfile.GridStep)
 					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X, canvas.Y + y * zoom, canvas.Width, 1), grid);
 			}
 			DrawSelectedPartHighlight(spriteBatch, canvas, zoom, currentPose);
 			DrawSelectionLayer(spriteBatch, canvas, zoom);
 			if (shapeDragging)
 			{
-				foreach (var point in SkinEditorDrawing.GetShapePixels(settings.Tool, shapeStartX, shapeStartY, shapeEndX, shapeEndY, settings.ShapeFilled))
+				foreach (var point in SkinEditorDrawing.GetShapePixels(settings.Tool, shapeStartX, shapeStartY, shapeEndX, shapeEndY, settings.ShapeFilled, document.Layout))
 				{
-					int visualX = settings.MirrorPreview ? SkinEditorDocument.CellWidth - 1 - point.X : point.X;
+					int visualX = settings.MirrorPreview ? document.Layout.Width - 1 - point.X : point.X;
 					Color ghost = new(settings.Color.R, settings.Color.G, settings.Color.B, (byte)Math.Max(80, (int)settings.Color.A));
 					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(canvas.X + visualX * zoom, canvas.Y + point.Y * zoom, zoom, zoom), ghost);
 				}
 			}
+			if (settings.ShowGroundLine)
+				DrawGroundLine(spriteBatch, canvas, bounds, zoom);
+			if (GripMode)
+				DrawGrip(spriteBatch, canvas, bounds, zoom, currentPose);
+		}
+
+		private Vector2 GripPosition(Rectangle canvas, int zoom, SkinEditorPose currentPose)
+		{
+			int slot = SkinEditorDocument.GetAtlasSlot(SkinEditorPart.FrontArm, currentPose, settings.Gender);
+			var hand = SkinEditorPreviewMotion.GetHandAnchor(slot);
+			var grip = document.GetGrip(SkinWeaponGrip.PreviewFrame(currentPose));
+			float x = hand.X + document.Layout.PadX + grip.X;
+			float y = hand.Y + document.Layout.PadY + grip.Y;
+			if (settings.MirrorPreview) x = document.Layout.Width - x;
+			return new Vector2(canvas.X + x * zoom, canvas.Y + y * zoom);
+		}
+
+		private bool HandleGripInput(bool left, bool hovered)
+		{
+			SkinEditorPose current = pose();
+			Vector2 mouse = SkinEditorInput.Mouse;
+			if (!left || !ReferenceEquals(current, gripDragPose)) draggingGrip = false;
+			if (left && !previousLeft && hovered &&
+				Vector2.DistanceSquared(mouse, GripHandle(GripPosition(GetCanvasRectangle(), settings.Zoom, current), GetViewportBounds())) <= 121f)
+			{
+				draggingGrip = true;
+				gripKeyboardFocus = true;
+				gripDragPose = current;
+				gripDragMouse = mouse;
+				gripDragStart = document.GetGrip(SkinWeaponGrip.PreviewFrame(current));
+			}
+			else if (left && !previousLeft && hovered)
+				gripKeyboardFocus = false;
+			if (!draggingGrip) return false;
+			Vector2 delta = (mouse - gripDragMouse) / settings.Zoom;
+			if (settings.MirrorPreview) delta.X = -delta.X;
+			document.SetGrip(SkinWeaponGrip.PreviewFrame(current), gripDragStart.X + (int)MathF.Round(delta.X), gripDragStart.Y + (int)MathF.Round(delta.Y));
+			return true;
+		}
+
+		private void DrawGrip(SpriteBatch batch, Rectangle canvas, Rectangle bounds, int zoom, SkinEditorPose current)
+		{
+			int itemType = SkinPlayer.GetEditorPreviewWeaponType(current);
+			Main.instance.LoadItem(itemType);
+			Texture2D weapon = TextureAssets.Item[itemType].Value;
+			int direction = settings.MirrorPreview ? -1 : 1;
+			Vector2 position = GripPosition(canvas, zoom, current);
+			Vector2 origin = SkinPlayer.GetPreviewWeaponOrigin(weapon, itemType, direction);
+			batch.Draw(weapon, position, null, Color.White * 0.48f, SkinEditorPreviewMotion.GetCanvasGripRotation(current, direction),
+				origin, zoom, direction < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0);
+			Texture2D dot = TextureAssets.MagicPixel.Value;
+			// Large offsets can place the weapon outside the viewport. Keep a
+			// draggable handle on the edge, without clamping the saved offset.
+			Vector2 handle = GripHandle(position, bounds);
+			int x = (int)handle.X, y = (int)handle.Y;
+			batch.Draw(dot, new Rectangle(x - 9, y - 1, 19, 3), Color.Black);
+			batch.Draw(dot, new Rectangle(x - 1, y - 9, 3, 19), Color.Black);
+			batch.Draw(dot, new Rectangle(x - 8, y, 17, 1), Color.Cyan);
+			batch.Draw(dot, new Rectangle(x, y - 8, 1, 17), Color.Cyan);
+			SkinGripOffset offset = document.GetGrip(SkinWeaponGrip.PreviewFrame(current));
+			string label = Language.GetTextValue("Mods.customskin.UI.GripOffset", offset.X, offset.Y);
+			const float scale = 0.65f;
+			float width = FontAssets.MouseText.Value.MeasureString(label).X * scale;
+			if (width + 12 < bounds.Width)
+				Utils.DrawBorderString(batch, label, new Vector2(bounds.X + 6, bounds.Y + 6), Color.Cyan, scale);
+		}
+
+		private static Vector2 GripHandle(Vector2 position, Rectangle bounds)
+		{
+			int x = Math.Min(10, bounds.Width / 2), y = Math.Min(10, bounds.Height / 2);
+			return new Vector2(Math.Clamp(position.X, bounds.Left + x, bounds.Right - x),
+				Math.Clamp(position.Y, bounds.Top + y, bounds.Bottom - y));
+		}
+
+		private void DrawGroundLine(SpriteBatch spriteBatch, Rectangle canvas, Rectangle bounds, int zoom)
+		{
+			int y = canvas.Y + document.Layout.GroundY * zoom;
+			int left = Math.Max(canvas.Left, bounds.Left), right = Math.Min(canvas.Right, bounds.Right);
+			if (y < bounds.Top || y >= bounds.Bottom || left >= right)
+				return;
+			Color color = new(255, 201, 112, 210);
+			for (int x = canvas.Left; x < right; x += 12)
+			{
+				int start = Math.Max(x, left), end = Math.Min(x + 7, right);
+				if (end > start)
+					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(start, y, end - start, 1), color);
+			}
+			string label = Language.GetTextValue("Mods.customskin.UI.CanvasGroundLabel");
+			const float scale = 0.62f;
+			float width = FontAssets.MouseText.Value.MeasureString(label).X * scale;
+			if (right - left >= width + 12 && y + 20 < bounds.Bottom)
+				Utils.DrawBorderString(spriteBatch, label, new Vector2(right - width - 5, y + 2), color, scale);
 		}
 
 		private void DrawSelectedPartHighlight(SpriteBatch spriteBatch, Rectangle canvas, int zoom, SkinEditorPose currentPose)
@@ -1886,9 +2082,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			Texture2D pixel = TextureAssets.MagicPixel.Value;
 			Color highlight = new(56, 230, 226, 245);
 			int thickness = Math.Clamp(zoom / 4, 1, 2);
-			for (int y = 0; y < SkinEditorDocument.CellHeight; y++)
+			for (int y = 0; y < document.Layout.Height; y++)
 			{
-				for (int x = 0; x < SkinEditorDocument.CellWidth; x++)
+				for (int x = 0; x < document.Layout.Width; x++)
 				{
 					if (!IsOpaque(mask, x, y))
 						continue;
@@ -1906,11 +2102,11 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			}
 		}
 
-		private static bool IsOpaque(byte[] pixels, int x, int y)
+		private bool IsOpaque(byte[] pixels, int x, int y)
 		{
-			if ((uint)x >= SkinEditorDocument.CellWidth || (uint)y >= SkinEditorDocument.CellHeight)
+			if ((uint)x >= document.Layout.Width || (uint)y >= document.Layout.Height)
 				return false;
-			return pixels[(y * SkinEditorDocument.CellWidth + x) * 4 + 3] != 0;
+			return pixels[(y * document.Layout.Width + x) * 4 + 3] != 0;
 		}
 
 		private Rectangle GetViewportBounds()
@@ -1923,8 +2119,8 @@ internal sealed partial class SkinPixelEditorUI : UIState
 		{
 			Rectangle bounds = GetViewportBounds();
 			var origin = SkinEditorViewport.GetOrigin(bounds.X, bounds.Y, bounds.Width, bounds.Height,
-				settings.Zoom, settings.CanvasPanX, settings.CanvasPanY);
-			return new Rectangle((int)origin.X, (int)origin.Y, SkinEditorDocument.CellWidth * settings.Zoom, SkinEditorDocument.CellHeight * settings.Zoom);
+				settings.Zoom, settings.CanvasPanX, settings.CanvasPanY, document.Layout);
+			return new Rectangle((int)origin.X, (int)origin.Y, document.Layout.Width * settings.Zoom, document.Layout.Height * settings.Zoom);
 		}
 		private bool TryMousePixel(out int x, out int y) => TryMousePixel(settings.MirrorPreview, out x, out y);
 		private bool TryMouseVisualPixel(out int x, out int y) => TryMousePixel(false, out x, out y);
@@ -1934,9 +2130,9 @@ internal sealed partial class SkinPixelEditorUI : UIState
 			Vector2 mouse = SkinEditorInput.Mouse;
 			x = (int)MathF.Floor((mouse.X - drawnCanvas.X) / settings.Zoom);
 			y = (int)MathF.Floor((mouse.Y - drawnCanvas.Y) / settings.Zoom);
-			if (!bounds.Contains(mouse.ToPoint()) || (uint)x >= SkinEditorDocument.CellWidth || (uint)y >= SkinEditorDocument.CellHeight)
+			if (!bounds.Contains(mouse.ToPoint()) || (uint)x >= document.Layout.Width || (uint)y >= document.Layout.Height)
 				return false;
-			if (mirror) x = SkinEditorDocument.CellWidth - 1 - x;
+			if (mirror) x = document.Layout.Width - 1 - x;
 			return true;
 		}
 
@@ -1950,7 +2146,7 @@ internal sealed partial class SkinPixelEditorUI : UIState
 					{
 						int destinationX = floatingSelection.DestinationX + x;
 						int destinationY = floatingSelection.DestinationY + y;
-						if ((uint)destinationX >= SkinEditorDocument.CellWidth || (uint)destinationY >= SkinEditorDocument.CellHeight)
+						if ((uint)destinationX >= document.Layout.Width || (uint)destinationY >= document.Layout.Height)
 							continue;
 						SkinEditorColor color = floatingSelection.Pixels[y * floatingSelection.Width + x];
 						if (color.A == 0) continue;

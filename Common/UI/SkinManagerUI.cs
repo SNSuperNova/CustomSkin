@@ -109,7 +109,7 @@ namespace customskin.Common.UI
 			SkinBrowserRow row = new(skin.Manifest.Name, skin.Manifest.Author,
 				() => Repository.SelectedSkin?.Hash == skin.Hash, () => SelectSkin(skin), radio: true,
 				badge: Repository.SelectedSkin?.Hash == skin.Hash ? displayedUsage : null);
-			row.SetThumbnail(CreatePreviewPlayer(skin.Hash));
+			row.SetThumbnail(CreatePreviewPlayer(skin.Hash), SkinCanvasProfile.FromId(skin.Manifest.Profile));
 			row.AddAction("info", () => Text("Details"), () => ShowSkinDetails(skin));
 			row.AddAction("trash", () => pendingDeleteHash == skin.Hash
 				? Existing("ConfirmDelete", skin.Manifest.Name) : Text("MoveToTrash"), () => DeleteSkin(skin), danger: true);
@@ -147,7 +147,8 @@ namespace customskin.Common.UI
 				SetPreviewText(Text("OriginalAppearance"), Text("NoSkin"), string.Empty, Text("SavedPerCharacter"));
 			else
 				SetPreviewText(displayedUsage, selected.Manifest.Name, Text("Author", selected.Manifest.Author), Text("SavedPerCharacter"));
-			if (Main.LocalPlayer.active) SetPlayerPreview(PreviewHost, CreatePreviewPlayer(selected?.Hash));
+			if (Main.LocalPlayer.active) SetPlayerPreview(PreviewHost, CreatePreviewPlayer(selected?.Hash),
+				layout: selected == null ? SkinCanvasProfile.Standard : SkinCanvasProfile.FromId(selected.Manifest.Profile));
 		}
 
 		private void ShowSkinDetails(SkinRecord skin)
@@ -210,7 +211,7 @@ namespace customskin.Common.UI
 		{
 			showingTrash = !showingTrash;
 			pendingDeleteHash = null; pendingPermanentDeletePath = null;
-			CloseDetails();
+			CloseDialog();
 			SetStatus(showingTrash ? Existing("TrashHint", Repository.TrashPath) : Existing("ImportSkinHint"), Color.Silver);
 			RefreshContents();
 		}

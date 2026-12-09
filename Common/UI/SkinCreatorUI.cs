@@ -17,6 +17,8 @@ namespace customskin.Common.UI
 		private static string? lastSelectedDirectory;
 		private SkinCreatorProject? selectedProject;
 		private string? pendingDeleteProjectPath;
+		private string CanvasText(string key, params object[] args)
+			=> Terraria.Localization.Language.GetTextValue($"Mods.customskin.UI.{key}", args);
 
 		private SkinCreatorSystem Creator => ModContent.GetInstance<SkinCreatorSystem>();
 		private SkinRepositorySystem Repository => ModContent.GetInstance<SkinRepositorySystem>();
@@ -24,7 +26,9 @@ namespace customskin.Common.UI
 		public override void OnInitialize()
 		{
 			InitializeBrowser(SkinBrowserPage.Projects);
-			AddHeaderAction("folder-plus", () => Text("NewProject"), CreateTemplate);
+			AddHeaderAction("folder-plus", () => Text("NewProject"), ChooseCanvasSize);
+			AddHeaderAction("select-copy", () => CanvasText("CreateExpandedCopy"), CreateExpandedCopy,
+				enabled: () => selectedProject is { IsValid: true, Layout.IsExpanded: false });
 			AddHeaderAction("trash", () => Text("OpenProjectTrash"), OpenProjectTrash);
 		}
 
@@ -136,7 +140,7 @@ namespace customskin.Common.UI
 
 			SetPreviewText(Text("ProjectPreview"), selectedProject.DisplayName,
 				string.IsNullOrWhiteSpace(selectedProject.Author) ? "" : Text("Author", selectedProject.Author),
-				ProjectState(selectedProject));
+				$"{ProjectState(selectedProject)} · {selectedProject.Layout.Width}×{selectedProject.Layout.Height}");
 			if (!selectedProject.IsValid || !Main.LocalPlayer.active)
 			{
 				ModContent.GetInstance<SkinTextureSystem>().ClearCreatorPreview();
@@ -153,7 +157,7 @@ namespace customskin.Common.UI
 				previewSkinPlayer.IsManagerPreview = true;
 				previewSkinPlayer.IsCreatorPreview = true;
 				previewSkinPlayer.ManagerPreviewSkinHash = previewHash;
-				SetPlayerPreview(PreviewHost, previewPlayer);
+				SetPlayerPreview(PreviewHost, previewPlayer, layout: selectedProject.Layout);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -161,14 +165,48 @@ namespace customskin.Common.UI
 			}
 		}
 
-		private void CreateTemplate()
+		private void ChooseCanvasSize()
+		{
+			ShowTwoChoices(Text("NewProject"),
+				CanvasText("NewStandardProject"), () => CreateTemplate(false),
+				CanvasText("NewExpandedProject"), () => CreateTemplate(true));
+		}
+
+		private void CreateTemplate(bool expanded)
 		{
 			try
 			{
 				pendingDeleteProjectPath = null;
-				SkinCreatorProject project = Creator.CreateTemplate();
+				SkinCreatorProject project = Creator.CreateTemplate(expanded);
 				RefreshProjects(project.DirectoryPath);
 				SetStatus(Text("ProjectCreated", project.DisplayName), Color.LightGreen);
+			}
+			catch (Exception exception) when (exception is not OutOfMemoryException)
+			{
+				SetProjectFailure(exception is SkinPackageException package ? package.ErrorCode : "project.create", exception.Message);
+			}
+		}
+
+		private void CreateExpandedCopy()
+		{
+			if (selectedProject is { IsValid: true, Layout.IsExpanded: false } source)
+				CreateExpandedCopy(source, openEditor: false);
+		}
+
+		private void CreateExpandedCopy(SkinCreatorProject source, bool openEditor)
+		{
+			try
+			{
+				SkinCreatorProject copy = Creator.CreateExpandedCopy(source);
+				if (openEditor)
+				{
+					selectedProject = copy;
+					lastSelectedDirectory = copy.DirectoryPath;
+					OpenEditor(copy);
+					return;
+				}
+				RefreshProjects(copy.DirectoryPath);
+				SetStatus(Text("ProjectCreated", copy.DisplayName), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -230,12 +268,24 @@ namespace customskin.Common.UI
 
 		private void OpenPixelEditor()
 		{
-			if (!RequireSelection()) return;
+			if (!RequireSelection() || selectedProject is not { IsValid: true } project) return;
+			if (!project.Layout.IsExpanded && !project.CanvasSizeChosen)
+			{
+				ShowTwoChoices(CanvasText("UpgradeCanvasPrompt"),
+					CanvasText("KeepOriginalCanvas"), () => OpenEditor(project),
+					CanvasText("CreateExpandedCopy"), () => CreateExpandedCopy(project, openEditor: true));
+				return;
+			}
+			OpenEditor(project);
+		}
+
+		private void OpenEditor(SkinCreatorProject project)
+		{
 			try
 			{
-				SkinEditorDocument document = Creator.LoadEditorDocument(selectedProject!);
-				SkinEditorSettings settings = Creator.ReadEditorSettings(selectedProject!);
-				IngameFancyUI.OpenUIState(new SkinPixelEditorUI(selectedProject!, document, settings));
+				SkinEditorDocument document = Creator.LoadEditorDocument(project);
+				SkinEditorSettings settings = Creator.ReadEditorSettings(project);
+				IngameFancyUI.OpenUIState(new SkinPixelEditorUI(project, document, settings));
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{

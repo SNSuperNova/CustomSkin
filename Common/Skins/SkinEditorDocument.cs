@@ -138,20 +138,46 @@ namespace customskin.Common.Skins
 		private long currentStateId;
 		private long savedStateId;
 		private long contentRevision;
+		private readonly SkinGripOffset[] gripOffsets = new SkinGripOffset[2 * SkinWeaponGrip.FrameCount];
+		private SkinGripOffset[] savedGripOffsets;
 
-		public SkinEditorDocument(byte[] headRgba, byte[] bodyRgba, byte[] legsRgba, string? sourceFingerprint = null)
+		public SkinEditorDocument(byte[] headRgba, byte[] bodyRgba, byte[] legsRgba, string? sourceFingerprint = null, SkinCanvasProfile? layout = null,
+			SkinGripOffset[]? grips = null, SkinGripOffset[]? armGrips = null)
 		{
-			ValidateAtlas(headRgba, HeadWidth, HeadHeight, nameof(headRgba));
-			ValidateAtlas(bodyRgba, BodyWidth, BodyHeight, nameof(bodyRgba));
-			ValidateAtlas(legsRgba, LegsWidth, LegsHeight, nameof(legsRgba));
+			Layout = layout ?? SkinCanvasProfile.Standard;
+			ValidateAtlas(headRgba, Layout.Width, Layout.VerticalHeight, nameof(headRgba));
+			ValidateAtlas(bodyRgba, Layout.BodyWidth, Layout.BodyHeight, nameof(bodyRgba));
+			ValidateAtlas(legsRgba, Layout.Width, Layout.VerticalHeight, nameof(legsRgba));
 			head = (byte[])headRgba.Clone();
 			body = (byte[])bodyRgba.Clone();
 			legs = (byte[])legsRgba.Clone();
 			SourceFingerprint = sourceFingerprint;
+			if (Layout.IsExpanded && grips != null) Array.Copy(grips, gripOffsets, SkinWeaponGrip.FrameCount);
+			if (Layout.IsExpanded && armGrips != null) Array.Copy(armGrips, 0, gripOffsets, SkinWeaponGrip.FrameCount, SkinWeaponGrip.FrameCount);
+			savedGripOffsets = (SkinGripOffset[])gripOffsets.Clone();
 		}
 
+		public SkinCanvasProfile Layout { get; }
 		public static IReadOnlyList<SkinEditorPose> Poses => PoseList;
-		public bool IsDirty => currentStateId != savedStateId;
+		public bool HasPixelChanges => currentStateId != savedStateId;
+		public bool HasGripChanges => !gripOffsets.AsSpan().SequenceEqual(savedGripOffsets);
+		public bool IsDirty => HasPixelChanges || HasGripChanges;
+		public SkinGripOffset[]? CopyGripOffsets(bool weaponArm = false)
+			=> SkinWeaponGrip.Canonical(gripOffsets.AsSpan(weaponArm ? SkinWeaponGrip.FrameCount : 0, SkinWeaponGrip.FrameCount).ToArray());
+		public bool MatchesSavedGrip(SkinGripOffset[]? grips, bool weaponArm = false)
+		{
+			ReadOnlySpan<SkinGripOffset> saved = savedGripOffsets.AsSpan(weaponArm ? SkinWeaponGrip.FrameCount : 0, SkinWeaponGrip.FrameCount);
+			return grips != null ? saved.SequenceEqual(grips) : SkinWeaponGrip.Canonical(saved.ToArray()) == null;
+		}
+		public SkinGripOffset GetGrip(int bodyFrame) => SkinWeaponGrip.At(gripOffsets, bodyFrame);
+		public bool SetGrip(int bodyFrame, int x, int y)
+		{
+			if (!Layout.IsExpanded || (uint)(bodyFrame - 1) >= (uint)gripOffsets.Length) return false;
+			SkinGripOffset next = SkinWeaponGrip.Clamp(x, y);
+			if (gripOffsets[bodyFrame - 1] == next) return false;
+			gripOffsets[bodyFrame - 1] = next;
+			return true;
+		}
 		public bool CanUndo => undo.Count > 0;
 		public bool CanRedo => redo.Count > 0;
 		public int UndoStrokeCount => undo.Count;
@@ -181,9 +207,9 @@ namespace customskin.Common.Skins
 				byte[] atlas = GetAtlas(target.Atlas);
 				(int width, int sourceX, int sourceY) = GetCellLocation(target.Atlas, target.Slot);
 				(_, int targetX, int targetY) = GetCellLocation(counterpart.Atlas, counterpart.Slot);
-				for (int y = 0; y < CellHeight; y++)
+				for (int y = 0; y < Layout.Height; y++)
 				{
-					for (int x = 0; x < CellWidth; x++)
+					for (int x = 0; x < Layout.Width; x++)
 					{
 						int sourceOffset = ((sourceY + y) * width + sourceX + x) * 4;
 						int targetOffset = ((targetY + y) * width + targetX + x) * 4;
@@ -203,7 +229,7 @@ namespace customskin.Common.Skins
 		{
 			if (activeStroke == null)
 				throw new InvalidOperationException("BeginStroke must be called before applying pixels.");
-			if ((uint)x >= CellWidth || (uint)y >= CellHeight)
+			if ((uint)x >= Layout.Width || (uint)y >= Layout.Height)
 				return false;
 
 			bool changed = false;
@@ -226,7 +252,7 @@ namespace customskin.Common.Skins
 
 		public SkinEditorColor ReadTargetPixel(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender, int x, int y)
 		{
-			if ((uint)x >= CellWidth || (uint)y >= CellHeight)
+			if ((uint)x >= Layout.Width || (uint)y >= Layout.Height)
 				return SkinEditorColor.Transparent;
 			Target target = ResolveTarget(part, pose, gender);
 			byte[] atlas = GetAtlas(target.Atlas);
@@ -238,7 +264,7 @@ namespace customskin.Common.Skins
 		public bool FloodFill(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender,
 			int x, int y, SkinEditorColor color)
 		{
-			if ((uint)x >= CellWidth || (uint)y >= CellHeight)
+			if ((uint)x >= Layout.Width || (uint)y >= Layout.Height)
 				return false;
 			CommitStroke();
 			SkinEditorColor source = ReadTargetPixel(part, pose, gender, x, y);
@@ -249,10 +275,10 @@ namespace customskin.Common.Skins
 			// divide a visually continuous transparent region, and writes cannot affect
 			// the traversal or leak into neighboring atlas cells.
 			List<(int X, int Y)> pixels = new();
-			bool[] visited = new bool[CellWidth * CellHeight];
+			bool[] visited = new bool[Layout.Width * Layout.Height];
 			Queue<(int X, int Y)> queue = new();
 			queue.Enqueue((x, y));
-			visited[y * CellWidth + x] = true;
+			visited[y * Layout.Width + x] = true;
 			while (queue.Count > 0)
 			{
 				(int currentX, int currentY) = queue.Dequeue();
@@ -271,9 +297,9 @@ namespace customskin.Common.Skins
 
 			void Visit(int nextX, int nextY)
 			{
-				if ((uint)nextX >= CellWidth || (uint)nextY >= CellHeight)
+				if ((uint)nextX >= Layout.Width || (uint)nextY >= Layout.Height)
 					return;
-				int index = nextY * CellWidth + nextX;
+				int index = nextY * Layout.Width + nextX;
 				if (visited[index]) return;
 				visited[index] = true;
 				queue.Enqueue((nextX, nextY));
@@ -284,7 +310,7 @@ namespace customskin.Common.Skins
 		public bool ApplyShape(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender,
 			SkinEditorTool tool, int x0, int y0, int x1, int y1, SkinEditorColor color, bool filled)
 		{
-			IReadOnlyList<(int X, int Y)> pixels = SkinEditorDrawing.GetShapePixels(tool, x0, y0, x1, y1, filled);
+			IReadOnlyList<(int X, int Y)> pixels = SkinEditorDrawing.GetShapePixels(tool, x0, y0, x1, y1, filled, Layout);
 			CommitStroke();
 			if (!pixels.Any(pixel => ReadTargetPixel(part, pose, gender, pixel.X, pixel.Y) != color))
 				return false;
@@ -303,20 +329,20 @@ namespace customskin.Common.Skins
 			if (source.Atlas != target.Atlas)
 				throw new InvalidOperationException("A skin part cannot change atlas between poses.");
 
-			SkinEditorColor[] sourcePixels = new SkinEditorColor[CellWidth * CellHeight];
+			SkinEditorColor[] sourcePixels = new SkinEditorColor[Layout.Width * Layout.Height];
 			byte[] atlas = GetAtlas(source.Atlas);
 			(int atlasWidth, int sourceX, int sourceY) = GetCellLocation(source.Atlas, source.Slot);
-			for (int y = 0; y < CellHeight; y++)
+			for (int y = 0; y < Layout.Height; y++)
 			{
-				for (int x = 0; x < CellWidth; x++)
-					sourcePixels[y * CellWidth + x] = ReadColor(atlas, ((sourceY + y) * atlasWidth + sourceX + x) * 4);
+				for (int x = 0; x < Layout.Width; x++)
+					sourcePixels[y * Layout.Width + x] = ReadColor(atlas, ((sourceY + y) * atlasWidth + sourceX + x) * 4);
 			}
 
 			BeginStroke(part, targetPose, gender);
-			for (int y = 0; y < CellHeight; y++)
+			for (int y = 0; y < Layout.Height; y++)
 			{
-				for (int x = 0; x < CellWidth; x++)
-					ApplyPixel(x, y, sourcePixels[y * CellWidth + x]);
+				for (int x = 0; x < Layout.Width; x++)
+					ApplyPixel(x, y, sourcePixels[y * Layout.Width + x]);
 			}
 			return CommitStroke();
 		}
@@ -328,9 +354,9 @@ namespace customskin.Common.Skins
 			ArgumentNullException.ThrowIfNull(sequence);
 			if (poses.Count == 0)
 				throw new ArgumentException("An animation sequence requires at least one pose.", nameof(poses));
-			int expectedWidth = checked(poses.Count * CellWidth);
-			if (sequence.Width != expectedWidth || sequence.Height != CellHeight)
-				throw new ArgumentException($"Animation sequence dimensions must be {expectedWidth}x{CellHeight}.", nameof(sequence));
+			int expectedWidth = checked(poses.Count * Layout.Width);
+			if (sequence.Width != expectedWidth || sequence.Height != Layout.Height)
+				throw new ArgumentException($"Animation sequence dimensions must be {expectedWidth}x{Layout.Height}.", nameof(sequence));
 
 			Dictionary<Target, int> sourceFrameByTarget = new();
 			for (int frameIndex = 0; frameIndex < poses.Count; frameIndex++)
@@ -361,9 +387,9 @@ namespace customskin.Common.Skins
 				{
 					if (destination.Atlas != firstTarget.Atlas)
 						throw new InvalidOperationException("A selected part cannot span multiple texture atlases.");
-					for (int y = 0; y < CellHeight; y++)
+					for (int y = 0; y < Layout.Height; y++)
 					{
-						for (int x = 0; x < CellWidth; x++)
+						for (int x = 0; x < Layout.Width; x++)
 							ApplyRawPixel(destination, x, y, ReadSequencePixel(sequence, sourceFrameIndex, x, y));
 					}
 				}
@@ -380,9 +406,9 @@ namespace customskin.Common.Skins
 		{
 			ArgumentNullException.ThrowIfNull(reference);
 			bool hasVisiblePixels = false;
-			for (int y = 0; y < CellHeight && !hasVisiblePixels; y++)
+			for (int y = 0; y < Layout.Height && !hasVisiblePixels; y++)
 			{
-				for (int x = 0; x < CellWidth; x++)
+				for (int x = 0; x < Layout.Width; x++)
 				{
 					if (reference.TryReadCanvasPixel(x, y, offsetX, offsetY, referenceMirror, out SkinEditorColor source) && source.A > 0)
 					{
@@ -395,11 +421,11 @@ namespace customskin.Common.Skins
 				return false;
 
 			BeginStroke(part, pose, gender);
-			for (int visualY = 0; visualY < CellHeight; visualY++)
+			for (int visualY = 0; visualY < Layout.Height; visualY++)
 			{
-				for (int visualX = 0; visualX < CellWidth; visualX++)
+				for (int visualX = 0; visualX < Layout.Width; visualX++)
 				{
-					int targetX = previewMirror ? CellWidth - 1 - visualX : visualX;
+					int targetX = previewMirror ? Layout.Width - 1 - visualX : visualX;
 					if (replace)
 						ApplyPixel(targetX, visualY, SkinEditorColor.Transparent);
 
@@ -445,7 +471,7 @@ namespace customskin.Common.Skins
 							SkinEditorColor selected = pixels[y * width + x];
 							if (selected.A == 0) continue;
 							int visualX = sourceX + x;
-							int atlasX = sourceMirror ? CellWidth - 1 - visualX : visualX;
+							int atlasX = sourceMirror ? Layout.Width - 1 - visualX : visualX;
 							ApplyRawPixel(sourceTarget, atlasX, sourceY + y, SkinEditorColor.Transparent);
 						}
 					}
@@ -461,7 +487,7 @@ namespace customskin.Common.Skins
 						SkinEditorColor selected = pixels[y * width + x];
 						if (selected.A == 0) continue;
 						int visualX = destinationX + x;
-						int atlasX = targetMirror ? CellWidth - 1 - visualX : visualX;
+						int atlasX = targetMirror ? Layout.Width - 1 - visualX : visualX;
 						ApplyRawPixel(targetCell, atlasX, destinationY + y, selected);
 					}
 				}
@@ -520,6 +546,7 @@ namespace customskin.Common.Skins
 
 		public void MarkSaved()
 		{
+			savedGripOffsets = (SkinGripOffset[])gripOffsets.Clone();
 			CommitStroke();
 			savedStateId = currentStateId;
 		}
@@ -556,7 +583,7 @@ namespace customskin.Common.Skins
 
 		public byte[] Compose(SkinEditorPose pose, SkinEditorGender gender, bool mirror)
 		{
-			byte[] output = new byte[CellWidth * CellHeight * 4];
+			byte[] output = new byte[Layout.Width * Layout.Height * 4];
 			CompositeCell(output, AtlasKind.Legs, pose.LegFrame);
 			CompositeCell(output, AtlasKind.Body, gender == SkinEditorGender.Male ? 10 : 28);
 			CompositeCell(output, AtlasKind.Body, pose.ExplicitBackArm ?? BackArmByFrame[pose.BodyFrame]);
@@ -586,7 +613,7 @@ namespace customskin.Common.Skins
 
 		public byte[] ComposeSelectedPart(SkinEditorPart part, SkinEditorPose pose, SkinEditorGender gender, bool mirror)
 		{
-			byte[] output = new byte[CellWidth * CellHeight * 4];
+			byte[] output = new byte[Layout.Width * Layout.Height * 4];
 			Target target = ResolveTarget(part, pose, gender);
 			CompositeCell(output, target.Atlas, target.Slot);
 			if (mirror)
@@ -654,12 +681,12 @@ namespace customskin.Common.Skins
 		{
 			byte[] atlas = GetAtlas(kind);
 			(int width, int originX, int originY) = GetCellLocation(kind, slot);
-			for (int y = 0; y < CellHeight; y++)
+			for (int y = 0; y < Layout.Height; y++)
 			{
-				for (int x = 0; x < CellWidth; x++)
+				for (int x = 0; x < Layout.Width; x++)
 				{
 					int source = ((originY + y) * width + originX + x) * 4;
-					int destination = (y * CellWidth + x) * 4;
+					int destination = (y * Layout.Width + x) * 4;
 					AlphaComposite(output, destination, atlas, source);
 				}
 			}
@@ -693,14 +720,14 @@ namespace customskin.Common.Skins
 			destination[d + 3] = (byte)outputAlpha;
 		}
 
-		private static void MirrorInPlace(byte[] pixels)
+		private void MirrorInPlace(byte[] pixels)
 		{
-			for (int y = 0; y < CellHeight; y++)
+			for (int y = 0; y < Layout.Height; y++)
 			{
-				for (int x = 0; x < CellWidth / 2; x++)
+				for (int x = 0; x < Layout.Width / 2; x++)
 				{
-					int left = (y * CellWidth + x) * 4;
-					int right = (y * CellWidth + (CellWidth - 1 - x)) * 4;
+					int left = (y * Layout.Width + x) * 4;
+					int right = (y * Layout.Width + (Layout.Width - 1 - x)) * 4;
 					for (int channel = 0; channel < 4; channel++)
 					{
 						byte temporary = pixels[left + channel];
@@ -711,11 +738,11 @@ namespace customskin.Common.Skins
 			}
 		}
 
-		private static bool SequenceFramesEqual(SkinReferenceImage sequence, int firstFrameIndex, int secondFrameIndex)
+		private bool SequenceFramesEqual(SkinReferenceImage sequence, int firstFrameIndex, int secondFrameIndex)
 		{
-			for (int y = 0; y < CellHeight; y++)
+			for (int y = 0; y < Layout.Height; y++)
 			{
-				for (int x = 0; x < CellWidth; x++)
+				for (int x = 0; x < Layout.Width; x++)
 				{
 					if (ReadSequencePixel(sequence, firstFrameIndex, x, y) != ReadSequencePixel(sequence, secondFrameIndex, x, y))
 						return false;
@@ -724,9 +751,9 @@ namespace customskin.Common.Skins
 			return true;
 		}
 
-		private static SkinEditorColor ReadSequencePixel(SkinReferenceImage sequence, int frameIndex, int x, int y)
+		private SkinEditorColor ReadSequencePixel(SkinReferenceImage sequence, int frameIndex, int x, int y)
 		{
-			if (!sequence.TryReadCanvasPixel(frameIndex * CellWidth + x, y, 0, 0, mirror: false, out SkinEditorColor color))
+			if (!sequence.TryReadCanvasPixel(frameIndex * Layout.Width + x, y, 0, 0, mirror: false, out SkinEditorColor color))
 				throw new InvalidOperationException("Animation sequence pixel coordinates are outside the validated image.");
 			return color.A == 0 ? SkinEditorColor.Transparent : color;
 		}
@@ -755,13 +782,13 @@ namespace customskin.Common.Skins
 			_ => throw new ArgumentOutOfRangeException(nameof(kind))
 		};
 
-		private static (int Width, int X, int Y) GetCellLocation(AtlasKind kind, int slot)
+		private (int Width, int X, int Y) GetCellLocation(AtlasKind kind, int slot)
 		{
 			return kind switch
 			{
-				AtlasKind.Head when (uint)slot < 20 => (HeadWidth, 0, slot * CellHeight),
-				AtlasKind.Legs when (uint)slot < 20 => (LegsWidth, 0, slot * CellHeight),
-				AtlasKind.Body when (uint)slot < 36 => (BodyWidth, (slot % 9) * CellWidth, (slot / 9) * CellHeight),
+				AtlasKind.Head when (uint)slot < 20 => (Layout.Width, 0, slot * Layout.Height),
+				AtlasKind.Legs when (uint)slot < 20 => (Layout.Width, 0, slot * Layout.Height),
+				AtlasKind.Body when (uint)slot < 36 => (Layout.BodyWidth, (slot % 9) * Layout.Width, (slot / 9) * Layout.Height),
 				_ => throw new ArgumentOutOfRangeException(nameof(slot))
 			};
 		}
@@ -781,7 +808,7 @@ namespace customskin.Common.Skins
 		{
 			if (activeStroke == null)
 				throw new InvalidOperationException("A floating-selection stroke is not active.");
-			if ((uint)x >= CellWidth || (uint)y >= CellHeight)
+			if ((uint)x >= Layout.Width || (uint)y >= Layout.Height)
 				return false;
 			byte[] atlas = GetAtlas(target.Atlas);
 			(int atlasWidth, int originX, int originY) = GetCellLocation(target.Atlas, target.Slot);

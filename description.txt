@@ -2,7 +2,7 @@
 
 作者：疾风（Hayate）
 
-本次更新：优化皮肤库与创作工程 UI，修复选择标记异常并改用对号；工程展示模型待机缩略图，动作预览最高支持 32 倍放大。
+本次更新：挥剑预览过渡更平滑，第 4 帧新增斜向下施法示例；调整武器锚点按钮位置，修复提示多出的「材料」字样，并验证两种画布尺寸的序列帧导入。
 
 面向 tModLoader 的原版比例人形外观模组。支持导入、制作和使用自定义皮肤，替换头部、躯干、前后手臂与腿部，同时沿用原版动画和武器绘制框架。
 
@@ -10,7 +10,7 @@
 
 [c/65D6A6:主要功能]
 
-- 导入、校验和使用标准 .cskin 分享包
+- 导入、校验和使用标准及扩展 .cskin 分享包
 - 本地皮肤库、动画预览、角色独立选择与可恢复删除
 - 兼容原版武器及大部分遵循原版绘制框架的 Mod 武器
 - 可关闭全部远端皮肤，或按玩家名称屏蔽
@@ -30,7 +30,7 @@
 
 [c/65D6A6:序列帧导入]
 
-先在画板中选择动画组和部位，再点击“导入序列帧”。图片必须横向排列：单帧 40×56，宽度＝帧数×40，高度＝56。导入器会自动拆帧，并检查共用原生贴图格的帧是否冲突。
+先在画板中选择动画组和部位，再点击“导入序列帧”。每帧的尺寸与当前工程一致（40×56 或 64×80），并横向排列。导入器会自动拆帧，并检查共用贴图格的帧是否冲突。
 
 [c/65D6A6:联机与隐私]
 
@@ -55,7 +55,7 @@ QQ 讨论群：[c/F3C969:1071097083]
 
 Author: Hayate
 
-Latest update: Refined the Skin Library and Skin Projects UI, fixed selection rendering with checkmarks, added idle-model project thumbnails, and increased action-preview zoom to 32x.
+Latest update: Body Actions uses the gold broadsword for frame icons and swing previews.
 
 A native-scale humanoid appearance mod for tModLoader. Import, create, and use custom skins for the head, torso, front and back arms, and legs while retaining Terraria's native animation and weapon-drawing framework.
 
@@ -63,7 +63,7 @@ Players with CustomSkin installed and enabled can see one another's active skins
 
 [c/65D6A6:Main] Features
 
-- Import, validate, and use standard .cskin share packages
+- Import, validate, and use standard and expanded .cskin share packages
 - Local library, animated previews, per-character selection, and recoverable deletion
 - Vanilla weapons and most modded weapons using the native drawing framework
 - Hide all remote skins or block selected player names
@@ -83,7 +83,7 @@ Players with CustomSkin installed and enabled can see one another's active skins
 
 [c/65D6A6:Sequence] Import
 
-Select an animation group and body part, then choose “Import Sequence”. Frames must be horizontal: each frame is 40x56, image width = frame count x 40, and height = 56. Shared native atlas slots are checked for conflicts.
+Select an animation group and body part, then choose “Import Sequence”. Arrange frames horizontally at the current project's frame size (40x56 or 64x80). Shared atlas slots are checked for conflicts.
 
 [c/65D6A6:Multiplayer] and Privacy
 

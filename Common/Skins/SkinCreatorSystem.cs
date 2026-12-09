@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using Microsoft.Xna.Framework;
@@ -20,6 +21,8 @@ namespace customskin.Common.Skins
 		public required string FolderName { get; init; }
 		public required string DisplayName { get; set; }
 		public string Author { get; init; } = string.Empty;
+		public SkinCanvasProfile Layout { get; init; } = SkinCanvasProfile.Standard;
+		public bool CanvasSizeChosen { get; init; }
 		public string? LastImportedHash { get; init; }
 		public string? ErrorCode { get; init; }
 		public string? ErrorMessage { get; init; }
@@ -38,6 +41,7 @@ namespace customskin.Common.Skins
 		private sealed class ProjectState
 		{
 			public string? LastImportedHash { get; set; }
+			public bool CanvasSizeChosen { get; set; }
 		}
 
 		private static readonly JsonSerializerOptions StateJsonOptions = new()
@@ -73,7 +77,7 @@ namespace customskin.Common.Skins
 				.ToArray();
 		}
 
-		public SkinCreatorProject CreateTemplate()
+		public SkinCreatorProject CreateTemplate(bool expanded = false)
 		{
 			DateTime now = DateTime.Now;
 			string suffix = now.ToString("yyyyMMdd-HHmmss");
@@ -90,7 +94,7 @@ namespace customskin.Common.Skins
 				SkinManifest manifest = new()
 				{
 					SchemaVersion = SkinManifestValidator.CurrentSchemaVersion,
-					Profile = SkinManifestValidator.CurrentProfile,
+					Profile = expanded ? SkinCanvasProfile.ExpandedId : SkinCanvasProfile.StandardId,
 					Id = $"local.{Path.GetFileName(folder).Replace('-', '_')}",
 					Name = Language.GetTextValue("Mods.customskin.UI.TemplateDefaultName", now.ToString("yyyy-MM-dd HH:mm:ss")),
 					Author = author,
@@ -116,11 +120,15 @@ namespace customskin.Common.Skins
 				// with the recognizable CustomSkin mod icon. Creators may still replace
 				// it manually before exporting their package.
 				File.WriteAllBytes(Path.Combine(folder, "icon.png"), Mod.GetFileBytes("icon.png"));
-				File.WriteAllBytes(Path.Combine(folder, "textures", "head.png"), template.HeadPng);
-				File.WriteAllBytes(Path.Combine(folder, "textures", "body.png"), template.BodyPng);
-				File.WriteAllBytes(Path.Combine(folder, "textures", "legs.png"), template.LegsPng);
-				WriteBundledCreatorFiles(folder, overwrite: true);
-				WriteState(folder, new ProjectState());
+				if (expanded)
+					WriteExpandedAtlases(folder, SkinNormalizer.Normalize(template));
+				else
+				{
+					File.WriteAllBytes(Path.Combine(folder, "textures", "head.png"), template.HeadPng);
+					File.WriteAllBytes(Path.Combine(folder, "textures", "body.png"), template.BodyPng);
+					File.WriteAllBytes(Path.Combine(folder, "textures", "legs.png"), template.LegsPng);
+				}
+				WriteState(folder, new ProjectState { CanvasSizeChosen = true });
 
 				SkinCreatorProject created = LoadProjectRecord(folder);
 				return created;
@@ -131,6 +139,69 @@ namespace customskin.Common.Skins
 					Directory.Delete(folder, recursive: true);
 				throw;
 			}
+		}
+
+		public SkinCreatorProject CreateExpandedCopy(SkinCreatorProject source)
+		{
+			EnsureProjectChild(source.DirectoryPath);
+			NormalizedSkinPackage original = ReadPreviewPackage(source);
+			if (original.Manifest.Profile != SkinCanvasProfile.StandardId)
+				throw new SkinPackageException("project.profile", "Only standard projects can be copied to the expanded layout.");
+			SkinEditorSettings settings = ReadEditorSettings(source);
+			string reference = GetReferencePath(source);
+			if (File.Exists(reference))
+				_ = LoadReferenceImage(source);
+
+			string folder = GetUniqueProjectDirectory("expanded-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+			try
+			{
+				Directory.CreateDirectory(Path.Combine(folder, "textures"));
+				Directory.CreateDirectory(Path.Combine(folder, "references"));
+				original.Manifest.Profile = SkinCanvasProfile.ExpandedId;
+				original.Manifest.Id = $"local.{Path.GetFileName(folder).Replace('-', '_')}";
+				string stem = original.Manifest.Name;
+				string name = Language.GetTextValue("Mods.customskin.UI.ExpandedCopyName", stem);
+				if (name.Length > 80)
+				{
+					stem = stem[..Math.Max(1, stem.Length - (name.Length - 80))].TrimEnd();
+					if (stem.Length > 0 && char.IsHighSurrogate(stem[^1])) stem = stem[..^1];
+					name = Language.GetTextValue("Mods.customskin.UI.ExpandedCopyName", stem);
+				}
+				if (name.Length > 80) name = name[..80].TrimEnd();
+				if (char.IsHighSurrogate(name[^1])) name = name[..^1];
+				original.Manifest.Name = name;
+				File.WriteAllBytes(Path.Combine(folder, "manifest.json"), SkinManifestValidator.SerializeEditable(original.Manifest));
+				File.Copy(Path.Combine(source.DirectoryPath, "icon.png"), Path.Combine(folder, "icon.png"));
+				if (original.LicenseText != null)
+					File.WriteAllBytes(Path.Combine(folder, "LICENSE.txt"), original.LicenseText);
+				WriteExpandedAtlases(folder, original);
+				if (File.Exists(reference))
+					File.Copy(reference, Path.Combine(folder, "references", ReferenceFileName));
+				foreach (SkinReferenceFrameSettings frame in settings.ReferenceFrames)
+				{
+					frame.OffsetX = Math.Clamp(frame.OffsetX + SkinCanvasProfile.Expanded.PadX, -MaximumReferenceDimension, MaximumReferenceDimension);
+					frame.OffsetY = Math.Clamp(frame.OffsetY + SkinCanvasProfile.Expanded.PadY, -MaximumReferenceDimension, MaximumReferenceDimension);
+				}
+				_ = SkinProjectPackage.Read(folder);
+				SkinCreatorProject copy = LoadProjectRecord(folder);
+				WriteEditorSettings(copy, settings);
+				return copy;
+			}
+			catch
+			{
+				if (Directory.Exists(folder))
+					Directory.Delete(folder, recursive: true);
+				throw;
+			}
+		}
+
+		private static void WriteExpandedAtlases(string folder, NormalizedSkinPackage skin)
+		{
+			SkinCanvasProfile layout = SkinCanvasProfile.Expanded;
+			string target = Path.Combine(folder, "textures");
+			File.WriteAllBytes(Path.Combine(target, "head.png"), RgbaPngEncoder.Encode(SkinCanvasProfile.ExpandAtlas(skin.HeadRgba, false), layout.Width, layout.VerticalHeight));
+			File.WriteAllBytes(Path.Combine(target, "body.png"), RgbaPngEncoder.Encode(SkinCanvasProfile.ExpandAtlas(skin.BodyRgba, true), layout.BodyWidth, layout.BodyHeight));
+			File.WriteAllBytes(Path.Combine(target, "legs.png"), RgbaPngEncoder.Encode(SkinCanvasProfile.ExpandAtlas(skin.LegsRgba, false), layout.Width, layout.VerticalHeight));
 		}
 
 		public SkinImportResult RefreshAndUse(SkinCreatorProject project)
@@ -154,7 +225,7 @@ namespace customskin.Common.Skins
 				if (previousHash != null && !string.Equals(previousHash, result.Skin.Hash, StringComparison.Ordinal) &&
 					!IsReferencedByAnotherProject(previousHash, project.DirectoryPath))
 				{
-					repository.RemoveCreatorGeneratedSkin(previousHash);
+					repository.RemoveCreatorGeneratedSkin(previousHash, result.Skin.Hash);
 				}
 
 				return result;
@@ -180,7 +251,8 @@ namespace customskin.Common.Skins
 				LicenseText = files.LicenseText
 			});
 			return new SkinEditorDocument(normalized.HeadRgba, normalized.BodyRgba, normalized.LegsRgba,
-				ComputeTextureFingerprint(files.HeadPng, files.BodyPng, files.LegsPng));
+				ComputeTextureFingerprint(files.HeadPng, files.BodyPng, files.LegsPng),
+				SkinCanvasProfile.FromId(files.Manifest.Profile), files.Manifest.CopperBroadswordGrip, files.Manifest.WeaponArmPreviewGrip);
 		}
 
 		public SkinEditorSettings ReadEditorSettings(SkinCreatorProject project)
@@ -389,51 +461,64 @@ namespace customskin.Common.Skins
 			string textures = Path.Combine(project.DirectoryPath, "textures");
 			string token = Guid.NewGuid().ToString("N");
 			string[] names = { "head.png", "body.png", "legs.png" };
-			int[] widths = { SkinEditorDocument.HeadWidth, SkinEditorDocument.BodyWidth, SkinEditorDocument.LegsWidth };
-			int[] heights = { SkinEditorDocument.HeadHeight, SkinEditorDocument.BodyHeight, SkinEditorDocument.LegsHeight };
+			int[] widths = { document.Layout.Width, document.Layout.BodyWidth, document.Layout.Width };
+			int[] heights = { document.Layout.VerticalHeight, document.Layout.BodyHeight, document.Layout.VerticalHeight };
 			byte[][] pixels = { document.CopyHeadRgba(), document.CopyBodyRgba(), document.CopyLegsRgba() };
-			string[] targets = names.Select(name => Path.Combine(textures, name)).ToArray();
-			string[] temporary = names.Select(name => Path.Combine(textures, $".{name}.{token}.tmp")).ToArray();
-			string[] backups = names.Select(name => Path.Combine(textures, $".{name}.{token}.bak")).ToArray();
+			string[] textureTargets = names.Select(name => Path.Combine(textures, name)).ToArray();
+			string manifestPath = Path.Combine(project.DirectoryPath, "manifest.json");
+			string[] targets = (document.HasPixelChanges ? textureTargets : Array.Empty<string>())
+				.Concat(document.HasGripChanges ? new[] { manifestPath } : Array.Empty<string>()).ToArray();
+			string[] temporary = targets.Select(path => path + "." + token + ".tmp").ToArray();
+			string[] backups = targets.Select(path => path + "." + token + ".bak").ToArray();
 			byte[][] encoded = new byte[names.Length][];
 			bool committed = false;
 			try
 			{
 				if (document.SourceFingerprint != null)
 				{
-					string currentFingerprint = ComputeTextureFingerprint(targets.Select(File.ReadAllBytes).ToArray());
+					string currentFingerprint = ComputeTextureFingerprint(textureTargets.Select(File.ReadAllBytes).ToArray());
 					if (!string.Equals(currentFingerprint, document.SourceFingerprint, StringComparison.Ordinal))
 						throw new SkinPackageException("editor.externalChanged", "One or more runtime PNG files changed outside the editor. Reload the project before saving so those changes are not overwritten.");
 				}
 				// Opening and saving an untouched project must be byte-for-byte lossless,
 				// including unusual but valid semi-transparent source pixels. Do not
 				// decode/re-encode when the editor revision has not changed.
-				if (!document.IsDirty)
+				SkinProjectFiles current = SkinProjectPackage.Read(project.DirectoryPath);
+				if (!document.MatchesSavedGrip(current.Manifest.CopperBroadswordGrip) ||
+					!document.MatchesSavedGrip(current.Manifest.WeaponArmPreviewGrip, weaponArm: true) || current.Manifest.Profile != document.Layout.Id)
+					throw new SkinPackageException("editor.externalChanged", "The project's layout or grip offsets changed outside the editor. Reload before saving.");
+				if (targets.Length == 0)
 				{
-					_ = SkinProjectPackage.Read(project.DirectoryPath);
 					document.MarkSaved();
 					return;
 				}
+				if (document.HasPixelChanges)
 				for (int index = 0; index < names.Length; index++)
 				{
 					encoded[index] = RgbaPngEncoder.Encode(pixels[index], widths[index], heights[index]);
 					PngInspector.ValidateRgba(encoded[index], widths[index], heights[index], $"textures/{names[index]}");
 					File.WriteAllBytes(temporary[index], encoded[index]);
 				}
+				if (document.HasGripChanges)
+				{
+					current.Manifest.CopperBroadswordGrip = document.CopyGripOffsets();
+					current.Manifest.WeaponArmPreviewGrip = document.CopyGripOffsets(weaponArm: true);
+					File.WriteAllBytes(temporary[^1], SkinManifestValidator.SerializeEditable(current.Manifest));
+				}
 
-				for (int index = 0; index < names.Length; index++)
+				for (int index = 0; index < targets.Length; index++)
 					File.Move(targets[index], backups[index]);
-				for (int index = 0; index < names.Length; index++)
+				for (int index = 0; index < targets.Length; index++)
 					File.Move(temporary[index], targets[index]);
 
 				_ = SkinProjectPackage.Read(project.DirectoryPath);
 				committed = true;
-				document.SetSourceFingerprint(ComputeTextureFingerprint(encoded));
+				if (document.HasPixelChanges) document.SetSourceFingerprint(ComputeTextureFingerprint(encoded));
 				document.MarkSaved();
 			}
 			catch
 			{
-				for (int index = 0; index < names.Length; index++)
+				for (int index = 0; index < targets.Length; index++)
 				{
 					if (!File.Exists(backups[index]))
 						continue;
@@ -445,7 +530,7 @@ namespace customskin.Common.Skins
 			}
 			finally
 			{
-				for (int index = 0; index < names.Length; index++)
+				for (int index = 0; index < targets.Length; index++)
 				{
 					if (File.Exists(temporary[index])) File.Delete(temporary[index]);
 					if (committed && File.Exists(backups[index])) File.Delete(backups[index]);
@@ -543,21 +628,24 @@ namespace customskin.Common.Skins
 			}
 			try
 			{
-				WriteBundledCreatorFiles(directory, overwrite: false);
-			}
-			catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-			{
-				Mod.Logger.Warn($"Could not update creator guides in {directory}: {exception.Message}");
-			}
-			try
-			{
 				SkinProjectFiles files = SkinProjectPackage.Read(directory);
+				SkinCanvasProfile layout = SkinCanvasProfile.FromId(files.Manifest.Profile);
+				try
+				{
+					WriteBundledCreatorFiles(directory, overwrite: false, layout);
+				}
+				catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+				{
+					Mod.Logger.Warn($"Could not update creator guides in {directory}: {exception.Message}");
+				}
 				return new SkinCreatorProject
 				{
 					DirectoryPath = directory,
 					FolderName = folderName,
 					DisplayName = files.Manifest.Name,
 					Author = files.Manifest.Author,
+					Layout = layout,
+					CanvasSizeChosen = state.CanvasSizeChosen,
 					LastImportedHash = state.LastImportedHash
 				};
 			}
@@ -587,10 +675,23 @@ namespace customskin.Common.Skins
 			}
 		}
 
-		private void WriteBundledCreatorFiles(string directory, bool overwrite)
+		private void WriteBundledCreatorFiles(string directory, bool overwrite, SkinCanvasProfile layout)
 		{
 			string guides = Path.Combine(directory, "guides");
 			Directory.CreateDirectory(guides);
+			if (layout.IsExpanded)
+			{
+				WriteBundledFile("Assets/Creator/README-expanded.txt", Path.Combine(directory, "README.txt"), overwrite);
+				string mapPath = Path.Combine(guides, "animation-map.json");
+				if (overwrite || !File.Exists(mapPath))
+				{
+					JsonNode map = JsonNode.Parse(Mod.GetFileBytes("Assets/Creator/Guides/animation-map.json"))!;
+					map["profile"] = layout.Id;
+					map["cell"] = new JsonObject { ["width"] = layout.Width, ["height"] = layout.Height, ["groundY"] = layout.GroundY };
+					File.WriteAllText(mapPath, map.ToJsonString(StateJsonOptions));
+				}
+				return;
+			}
 			WriteBundledFile("Assets/Creator/Guides/head-guide.bin", Path.Combine(guides, "head-guide.png"), overwrite);
 			WriteBundledFile("Assets/Creator/Guides/body-guide.bin", Path.Combine(guides, "body-guide.png"), overwrite);
 			WriteBundledFile("Assets/Creator/Guides/legs-guide.bin", Path.Combine(guides, "legs-guide.png"), overwrite);

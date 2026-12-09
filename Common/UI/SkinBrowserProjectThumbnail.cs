@@ -56,7 +56,7 @@ namespace customskin.Common.UI
 				preview.ManagerPreviewSkinHash = null;
 				preview.ManagerPreviewState = "idle";
 				preview.BrowserPreviewTextures = textures;
-				Append(new SkinBrowserCharacter(player, 0.8f));
+				Append(new SkinBrowserCharacter(player, 0.8f, textures.Layout));
 				Recalculate();
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)

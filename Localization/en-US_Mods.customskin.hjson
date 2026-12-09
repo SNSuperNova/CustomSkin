@@ -12,6 +12,11 @@ Configs: {
 			Tooltip: Limits each normalized skin resource accepted by the server. The protocol hard limit is 800 KiB.
 		}
 
+		MaxExpandedUploadKiB: {
+			Label: Expanded Skin Upload Limit (KiB)
+			Tooltip: Upload limit for 64×80 skins only. Set to 0 to disable expanded skin uploads.
+		}
+
 		MaxCachedResources: {
 			Label: Maximum Cached Skin Count
 			Tooltip: Maximum number of different multiplayer skins kept during this server session.
@@ -90,6 +95,27 @@ Network: {
 }
 
 UI: {
+	WeaponArmHoldExample: Sustained hold (guns, bows and some staves)
+	WeaponArmGuitarExample: Stellar Tune (holding and strumming)
+	BodyActionDownwardCast: Downward Cast
+	WeaponArmFrameExample:
+		'''
+		Frame {0} · {1} · {2}
+		Example: {3}
+		'''
+	UpgradeCanvasPrompt: Create a larger copy? The original stays unchanged.
+	KeepOriginalCanvas: Continue with Original (40×56)
+	NewStandardProject: Original Size (40×56)
+	NewExpandedProject: Larger Canvas (64×80)
+	GripCalibration: Swing weapon grip: Drag or select the crosshair to adjust
+	ArmGripCalibration: Held weapon grip: Drag or select the crosshair to adjust
+	ResetCurrentGrip: Reset Weapon Anchor
+	GripOffset: Grip offset: {0}, {1}
+	CreateExpandedCopy: Create Expanded Copy (64×80)
+	ExpandedCopyName: "{0} (expanded copy)"
+	CanvasGroundToggle: Show Standing Ground Line
+	CanvasGroundLabel: Ground
+
 	Browser: {
 		Library: Skin Library
 		Projects: Skin Projects
@@ -172,7 +198,7 @@ UI: {
 	EditorCopyNext: Copy to Next
 	EditorImportSequence: Import Sequence {0}x{1}
 	EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
-	EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Arrange the frames horizontally at the current canvas size.
 	EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
 	EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
 	EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.

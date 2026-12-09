@@ -9,7 +9,6 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
 using Terraria.ModLoader;
-using Terraria.ModLoader.UI;
 using Terraria.UI;
 
 namespace customskin.Common.UI
@@ -47,7 +46,7 @@ namespace customskin.Common.UI
 			int size = Math.Max(1, Math.Min(23, Math.Min(bounds.Width, bounds.Height) - 10));
 			spriteBatch.Draw(texture, new Rectangle(bounds.Center.X - size / 2, bounds.Center.Y - size / 2, size, size),
 				!available ? Color.Gray : danger ? new Color(245, 158, 168) : Color.White);
-			if (IsMouseHovering) UICommon.TooltipMouseText(hint());
+			if (IsMouseHovering) SkinTooltipState.ShowTooltip(hint());
 		}
 	}
 
@@ -112,7 +111,7 @@ namespace customskin.Common.UI
 				y += lineHeight;
 			}
 			if (ShowTooltip && IsMouseHovering && truncated)
-				UICommon.TooltipMouseText(text);
+				SkinTooltipState.ShowTooltip(text);
 		}
 		internal static float Measure(string value, float scale) => FontAssets.MouseText.Value.MeasureString(value).X * scale;
 		internal static string Fit(string value, float width, float scale)
@@ -133,24 +132,26 @@ namespace customskin.Common.UI
 	{
 		private readonly Player player;
 		private readonly float preferredScale;
+		private readonly SkinCanvasProfile layout;
 		private float appliedScale = -1;
 		private UICharacter? character;
-		internal SkinBrowserCharacter(Player player, float scale)
+		internal SkinBrowserCharacter(Player player, float scale, SkinCanvasProfile? layout = null)
 		{
 			this.player = player; preferredScale = Math.Max(0.1f, scale);
+			this.layout = layout ?? SkinCanvasProfile.Standard;
 			OverflowHidden = true; IgnoresMouseInteraction = true;
 			Width.Set(0, 1); Height.Set(0, 1);
 		}
 		public override void Update(GameTime gameTime)
 		{
 			var size = GetInnerDimensions();
-			float scale = Math.Max(0.1f, Math.Min(preferredScale, Math.Min(Math.Max(0, size.Width - 8) / 40, Math.Max(0, size.Height - 6) / 56)));
+			float scale = Math.Max(0.1f, Math.Min(preferredScale, Math.Min(Math.Max(0, size.Width - 8) / layout.Width, Math.Max(0, size.Height - 6) / layout.Height)));
 			if (scale != appliedScale)
 			{
 				RemoveAllChildren();
 				character = new UICharacter(player, animated: false, hasBackPanel: false, characterScale: scale, useAClone: false)
 				{ HAlign = 0.5f, VAlign = 0.5f, IgnoresMouseInteraction = true };
-				character.Top.Set(scale * 24 - player.height / 2f, 0);
+				character.Top.Set(scale * (layout.GroundY - layout.Height / 2f) - player.height / 2f, 0);
 				Append(character); appliedScale = scale; Recalculate();
 			}
 			base.Update(gameTime);
@@ -183,9 +184,9 @@ namespace customskin.Common.UI
 			SkinBrowserIconButton button = new(icon, hint, callback, enabled: enabled, danger: danger);
 			actions.Append(button); buttons.Add(button); return button;
 		}
-		internal void SetThumbnail(Player player)
+		internal void SetThumbnail(Player player, SkinCanvasProfile? layout = null)
 		{
-			ResetThumbnail(); thumbnail.Append(new SkinBrowserCharacter(player, 0.8f));
+			ResetThumbnail(); thumbnail.Append(new SkinBrowserCharacter(player, 0.8f, layout));
 		}
 		internal void SetProjectThumbnail(Func<NormalizedSkinPackage> load)
 		{
@@ -251,7 +252,7 @@ namespace customskin.Common.UI
 				Utils.DrawBorderString(spriteBatch, badge!, new Vector2(badgeX + 6, bounds.Y + 19), new Color(110, 231, 219), 0.54f);
 			}
 			if (IsMouseHovering && SkinEditorInput.Mouse.X < bounds.X + layout.ActionsX && (name != title || meta != subtitle))
-				UICommon.TooltipMouseText(title + "\n" + subtitle);
+				SkinTooltipState.ShowTooltip(title + "\n" + subtitle);
 		}
 		private static void DrawRadio(SpriteBatch batch, Vector2 center, bool active)
 		{

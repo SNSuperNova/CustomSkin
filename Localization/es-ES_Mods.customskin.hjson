@@ -12,6 +12,11 @@ Configs: {
 			Tooltip: Limita cada recurso de skin normalizado que acepta el servidor. El límite estricto del protocolo es 800 KiB.
 		}
 
+		MaxExpandedUploadKiB: {
+			Label: Límite de subida de aspectos ampliados (KiB)
+			Tooltip: Solo se aplica a los aspectos de 64×80. Usa 0 para desactivar su subida.
+		}
+
 		MaxCachedResources: {
 			Label: Máximo de skins en caché
 			Tooltip: Número máximo de skins multijugador diferentes conservadas durante esta sesión del servidor.
@@ -90,6 +95,27 @@ Network: {
 }
 
 UI: {
+	WeaponArmHoldExample: Agarre continuo (armas de fuego, arcos y algunos bastones)
+	WeaponArmGuitarExample: Melodía estelar (sujetar y rasguear)
+	BodyActionDownwardCast: Lanzamiento en diagonal hacia abajo
+	WeaponArmFrameExample:
+		'''
+		Fotograma {0} · {1} · {2}
+		Ejemplo: {3}
+		'''
+	UpgradeCanvasPrompt: ¿Crear una copia más grande? El original no se modifica.
+	KeepOriginalCanvas: Seguir editando el original (40×56)
+	NewStandardProject: Tamaño original (40×56)
+	NewExpandedProject: Lienzo más grande (64×80)
+	GripCalibration: Agarre de armas de barrido: Arrastra o selecciona la cruz para ajustar
+	ArmGripCalibration: Agarre de armas empuñadas: Arrastra o selecciona la cruz para ajustar
+	ResetCurrentGrip: Restablecer anclaje del arma
+	GripOffset: Desplazamiento: {0}, {1}
+	CreateExpandedCopy: Crear copia ampliada (64×80)
+	ExpandedCopyName: "{0} (copia ampliada)"
+	CanvasGroundToggle: Mostrar línea de suelo
+	CanvasGroundLabel: Suelo
+
 	Browser: {
 		Library: Biblioteca de skins
 		Projects: Proyectos de skins
@@ -172,7 +198,7 @@ UI: {
 	EditorCopyNext: Copiar al siguiente
 	// EditorImportSequence: Import Sequence {0}x{1}
 	// EditorSequenceDialogTitle: Import Sequence: {0} / {1} (requires {2}x{3} PNG)
-	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Frames must be arranged horizontally: width = frame count x 40 and height = 56.
+	// EditorSequenceDimensions: Incorrect sequence dimensions. The current animation and part require {0}x{1}, but the image is {2}x{3}. Arrange the frames horizontally at the current canvas size.
 	// EditorSequenceImported: Imported {2} frames for {0} / {1} into {3} unique native atlas slots. The complete import can be undone as one action.
 	// EditorSequenceUnchanged: The sequence for {0} / {1} is identical to the current texture; no changes were made.
 	// EditorSequenceSharedSlotConflict: Cannot import {0} / {1}: sequence frames {2} and {3} share native atlas slot {4}, but their images differ. Make frames mapped to the same slot identical and import again.

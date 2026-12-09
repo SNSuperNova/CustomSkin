@@ -13,7 +13,7 @@ namespace customskin.Common.UI
 	internal enum SkinBrowserPage { Library, Projects }
 
 	/// <summary>Common navigation, preview and list chrome for ready skins and editable projects.</summary>
-	internal abstract class SkinBrowserUI : UIState
+	internal abstract class SkinBrowserUI : SkinTooltipState
 	{
 		private UIPanel panel = null!, previewPanel = null!;
 		private UIElement header = null!, listArea = null!;
@@ -22,7 +22,7 @@ namespace customskin.Common.UI
 		private SkinBrowserTab libraryTab = null!, projectsTab = null!;
 		private SkinEditorSeparator headerLine = null!, footerLine = null!;
 		private readonly List<SkinBrowserIconButton> headerButtons = new();
-		private UIElement? detailsOverlay;
+		private UIElement? dialogOverlay;
 		private SkinBrowserPage page;
 		private (float Width, float Height, int Buttons) lastLayout;
 		protected UIList ItemList { get; private set; } = null!;
@@ -85,9 +85,9 @@ namespace customskin.Common.UI
 		protected static string Text(string key, params object[] args) => Language.GetTextValue("Mods.customskin.UI.Browser." + key, args);
 		protected static string Existing(string key, params object[] args) => Language.GetTextValue("Mods.customskin.UI." + key, args);
 
-		protected static void SetPlayerPreview(UIElement host, Player player, float scale = 2.4f)
+		protected static void SetPlayerPreview(UIElement host, Player player, float scale = 2.4f, SkinCanvasProfile? layout = null)
 		{
-			host.RemoveAllChildren(); host.Append(new SkinBrowserCharacter(player, scale)); host.Recalculate();
+			host.RemoveAllChildren(); host.Append(new SkinBrowserCharacter(player, scale, layout)); host.Recalculate();
 		}
 
 		protected void ClearItems()
@@ -98,27 +98,56 @@ namespace customskin.Common.UI
 
 		protected void ShowDetails(string title, string body)
 		{
-			CloseDetails();
-			SkinBrowserDimmer overlay = new() { Width = new StyleDimension(0, 1), Height = new StyleDimension(0, 1) };
-			UIPanel dialog = new() { HAlign = 0.5f, VAlign = 0.5f, Width = new StyleDimension(-24, 1), MaxWidth = new StyleDimension(620, 0), Height = new StyleDimension(-24, 1), MaxHeight = new StyleDimension(420, 0), BackgroundColor = new Color(31, 44, 76, 255), BorderColor = new Color(99, 139, 172), OverflowHidden = true };
-			dialog.SetPadding(18); overlay.Append(dialog);
-			SkinBrowserLabel titleLabel = new(title, 0.9f) { Width = new StyleDimension(-42, 1), Height = new StyleDimension(32, 0) }; dialog.Append(titleLabel);
-			SkinBrowserIconButton close = new("cancel", () => Text("CloseDetails"), CloseDetails)
-			{ Left = new StyleDimension(-34, 1), Width = new StyleDimension(34, 0), Height = new StyleDimension(34, 0) }; dialog.Append(close);
+			UIPanel dialog = OpenDialog(title, 620, 420, () => Text("CloseDetails"));
 			SkinBrowserLabel bodyLabel = new(body, 0.72f) { Top = new StyleDimension(52, 0), Height = new StyleDimension(-56, 1), Width = new StyleDimension(0, 1), MaxLines = 40 }; dialog.Append(bodyLabel);
-			detailsOverlay = overlay; panel.Append(overlay); panel.Recalculate();
+			dialog.Recalculate();
 		}
 
-		protected void CloseDetails() { detailsOverlay?.Remove(); detailsOverlay = null; }
+		protected void ShowTwoChoices(string title, string firstLabel, Action first, string secondLabel, Action second)
+		{
+			UIPanel dialog = OpenDialog(title, 440, 200, () => Text("Close"), titleLines: 2);
+			AddChoice(firstLabel, first, 66);
+			AddChoice(secondLabel, second, 112);
+			dialog.Recalculate();
+
+			void AddChoice(string label, Action choose, int top)
+			{
+				SkinEditorTextButton button = new(label, 0.8f)
+				{
+					Width = new StyleDimension(0, 1), Height = new StyleDimension(40, 0),
+					Top = new StyleDimension(top, 0), BackgroundColor = new Color(44, 63, 101)
+				};
+				button.SetPadding(6);
+				button.OnLeftClick += (_, _) => { CloseDialog(); choose(); };
+				dialog.Append(button);
+			}
+		}
+
+		private UIPanel OpenDialog(string title, int maxWidth, int maxHeight, Func<string> closeHint, int titleLines = 1)
+		{
+			CloseDialog();
+			SkinBrowserDimmer overlay = new() { Width = new StyleDimension(0, 1), Height = new StyleDimension(0, 1) };
+			UIPanel dialog = new() { HAlign = 0.5f, VAlign = 0.5f, Width = new StyleDimension(-24, 1), MaxWidth = new StyleDimension(maxWidth, 0), Height = new StyleDimension(-24, 1), MaxHeight = new StyleDimension(maxHeight, 0), BackgroundColor = new Color(31, 44, 76, 255), BorderColor = new Color(99, 139, 172), OverflowHidden = true };
+			dialog.SetPadding(18); overlay.Append(dialog);
+			SkinBrowserLabel titleLabel = new(title, titleLines > 1 ? 0.78f : 0.9f)
+			{ Width = new StyleDimension(-42, 1), Height = new StyleDimension(titleLines > 1 ? 60 : 32, 0), MaxLines = titleLines };
+			dialog.Append(titleLabel);
+			SkinBrowserIconButton close = new("cancel", closeHint, CloseDialog)
+			{ Left = new StyleDimension(-34, 1), Width = new StyleDimension(34, 0), Height = new StyleDimension(34, 0) }; dialog.Append(close);
+			dialogOverlay = overlay; panel.Append(overlay); panel.Recalculate();
+			return dialog;
+		}
+
+		protected void CloseDialog() { dialogOverlay?.Remove(); dialogOverlay = null; }
 		internal bool BlockInventoryClose()
 		{
-			if (detailsOverlay == null) return false;
-			CloseDetails(); return true;
+			if (dialogOverlay == null) return false;
+			CloseDialog(); return true;
 		}
 
 		public override void OnDeactivate()
 		{
-			CloseDetails();
+			CloseDialog();
 			if (ItemList != null) foreach (UIElement item in ItemList) if (item is IDisposable disposable) disposable.Dispose();
 			base.OnDeactivate();
 		}
@@ -205,7 +234,7 @@ namespace customskin.Common.UI
 			float available = Math.Max(0, bounds.Width - 42);
 			string label = SkinBrowserLabel.Fit(text(), available, 0.75f);
 			Utils.DrawBorderString(spriteBatch, label, new Vector2(bounds.X + 35, bounds.Y + 10), Color.White, 0.75f);
-			if (IsMouseHovering && label != text()) Terraria.ModLoader.UI.UICommon.TooltipMouseText(text());
+			if (IsMouseHovering && label != text()) SkinTooltipState.ShowTooltip(text());
 		}
 	}
 

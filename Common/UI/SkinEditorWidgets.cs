@@ -8,7 +8,6 @@ using Terraria.GameContent.UI.Elements;
 using Terraria.GameInput;
 using Terraria.Localization;
 using Terraria.ModLoader;
-using Terraria.ModLoader.UI;
 using Terraria.UI;
 
 namespace customskin.Common.UI
@@ -27,6 +26,7 @@ namespace customskin.Common.UI
 		private object? measuredFont;
 		private float unscaledTextWidth;
 		private bool reducedText;
+		internal Func<string>? Tooltip { get; set; }
 
 		internal SkinEditorTextButton(string text, float textScale = 0.66f) : base(text, textScale)
 		{
@@ -73,8 +73,11 @@ namespace customskin.Common.UI
 			var bounds = GetDimensions();
 			if (bounds.Width <= 0 || bounds.Height <= 0) return;
 			base.DrawSelf(spriteBatch);
-			if (reducedText && IsMouseHovering && Text.Length > 3)
-				UICommon.TooltipMouseText(Text);
+			if (IsMouseHovering)
+			{
+				if (Tooltip != null) SkinTooltipState.ShowTooltip(Tooltip());
+				else if (reducedText && Text.Length > 3) SkinTooltipState.ShowTooltip(Text);
+			}
 		}
 	}
 
@@ -111,7 +114,7 @@ namespace customskin.Common.UI
 				available ? Color.White : Color.Gray);
 			if (badge != null)
 				Utils.DrawBorderString(spriteBatch, badge, new Vector2(bounds.Right - 3, bounds.Bottom - 15), Color.White, 0.55f, 1f);
-			if (IsMouseHovering) UICommon.TooltipMouseText(tooltip());
+			if (IsMouseHovering) SkinTooltipState.ShowTooltip(tooltip());
 		}
 
 		internal static void DrawBox(SpriteBatch batch, Rectangle bounds, Color fill, Color border)
@@ -189,7 +192,7 @@ namespace customskin.Common.UI
 			Rectangle bounds = GetDimensions().ToRectangle();
 			spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(bounds.Center.X - 1, bounds.Center.Y - 22, 2, 44),
 				Dragging || IsMouseHovering ? new Color(53, 225, 221) : new Color(75, 93, 126));
-			if (IsMouseHovering) UICommon.TooltipMouseText(Language.GetTextValue("Mods.customskin.UI.EditorWorkspace.ResizePanels"));
+			if (IsMouseHovering) SkinTooltipState.ShowTooltip(Language.GetTextValue("Mods.customskin.UI.EditorWorkspace.ResizePanels"));
 		}
 	}
 
@@ -199,8 +202,10 @@ namespace customskin.Common.UI
 		private readonly SkinEditorSettings settings;
 		private readonly Func<Rectangle> availableBounds;
 		private Player? player;
-		private UICharacter? character;
+		private Player? upwardPlayer;
 		private readonly UIElement bodyViewport;
+		private bool stacked;
+		private const float StackedGap = 6f;
 		private Vector2 lastMouse;
 		private Vector2 resizeOrigin;
 		private bool dragging, resizing;
@@ -214,21 +219,57 @@ namespace customskin.Common.UI
 			bodyViewport = new UIElement { Top = new StyleDimension(25, 0), Width = new StyleDimension(0, 1), Height = new StyleDimension(-29, 1), OverflowHidden = true, IgnoresMouseInteraction = true };
 			Append(bodyViewport);
 		}
-		internal void SetPlayer(Player value) { player = value; RebuildCharacter(); }
+		internal void SetPlayers(Player horizontal, Player upward)
+		{
+			player = horizontal;
+			upwardPlayer = upward;
+			RebuildCharacter();
+		}
+
+		internal void SetStacked(bool value)
+		{
+			if (stacked == value) return;
+			stacked = value;
+			RebuildCharacter();
+		}
+
 		private void RebuildCharacter()
 		{
-			if (character != null) bodyViewport.RemoveChild(character);
-			character = null;
+			bodyViewport.RemoveAllChildren();
 			appliedScale = settings.PreviewScale;
 			if (player == null || settings.PreviewMinimized) return;
-			character = new UICharacter(player, animated: false, hasBackPanel: false, characterScale: settings.PreviewScale, useAClone: false)
+			if (!stacked || upwardPlayer == null)
+			{
+				AppendCharacter(bodyViewport, player);
+				return;
+			}
+			AddPane(player, 0f, false);
+			AddPane(upwardPlayer, 0.5f, true);
+
+			void AddPane(Player model, float fraction, bool aimUp)
+			{
+				UIElement pane = new()
+				{
+					Width = new StyleDimension(0, 1), Height = new StyleDimension(-StackedGap / 2, 0.5f),
+					Top = new StyleDimension(fraction == 0 ? 0 : StackedGap / 2, fraction),
+					OverflowHidden = true, IgnoresMouseInteraction = true
+				};
+				bodyViewport.Append(pane);
+				AppendCharacter(pane, model, aimUp);
+			}
+		}
+
+		private void AppendCharacter(UIElement pane, Player model, bool aimUp = false)
+		{
+			UICharacter character = new(model, animated: false, hasBackPanel: false, characterScale: settings.PreviewScale, useAClone: false)
 			{ HAlign = 0.5f, VAlign = 0.5f, IgnoresMouseInteraction = true };
 			// UICharacter centers the unscaled hitbox, but DrawPlayer scales about
 			// the feet. Native 40x56 layers begin at feetY - frameHeight + 4.
 			// Compensate from that shared frame center, not a zoom-specific guess,
 			// so every pose stays centered as the window or preview scale changes.
-			character.Top.Set(settings.PreviewScale * (SkinEditorDocument.CellHeight / 2f - 4f) - player.height / 2f, 0);
-			bodyViewport.Append(character);
+			float headroom = aimUp ? Math.Min(24, settings.PreviewScale * 8) : 0;
+			character.Top.Set(settings.PreviewScale * (SkinEditorDocument.CellHeight / 2f - 4f) - model.height / 2f + headroom, 0);
+			pane.Append(character);
 		}
 		public override void LeftMouseDown(UIMouseEvent evt)
 		{
@@ -259,7 +300,9 @@ namespace customskin.Common.UI
 			float maximumWidth = Math.Max(1, area.Width), maximumHeight = Math.Max(1, area.Height);
 			float width = Math.Clamp(settings.PreviewWidth, Math.Min(140, maximumWidth), maximumWidth);
 			// Header (25) + a complete 56px cell at the default 2x zoom + bottom padding.
-			float height = settings.PreviewMinimized ? Math.Min(26, maximumHeight) : Math.Clamp(settings.PreviewHeight, Math.Min(144, maximumHeight), maximumHeight);
+			float minimumHeight = Math.Min(stacked ? 294 : 144, maximumHeight);
+			float targetHeight = stacked ? 29 + (settings.PreviewHeight - 29) * 2 + StackedGap + 32 : settings.PreviewHeight;
+			float height = settings.PreviewMinimized ? Math.Min(26, maximumHeight) : Math.Clamp(targetHeight, minimumHeight, maximumHeight);
 			Vector2 mouse = SkinEditorInput.Mouse;
 			if (!Main.mouseLeft || !Main.hasFocus) dragging = resizing = false;
 			if (dragging)
@@ -270,7 +313,8 @@ namespace customskin.Common.UI
 			if (resizing)
 			{
 				width = settings.PreviewWidth = Math.Clamp(width + mouse.X - lastMouse.X, Math.Min(140, maximumWidth), maximumWidth);
-				height = settings.PreviewHeight = Math.Clamp(height + mouse.Y - lastMouse.Y, Math.Min(144, maximumHeight), maximumHeight);
+				height = Math.Clamp(height + mouse.Y - lastMouse.Y, minimumHeight, maximumHeight);
+				settings.PreviewHeight = Math.Max(144, stacked ? 29 + (height - 29 - StackedGap - 32) / 2 : height);
 				settings.PreviewX = (resizeOrigin.X - area.X) / Math.Max(1, area.Width - width);
 				settings.PreviewY = (resizeOrigin.Y - area.Y) / Math.Max(1, area.Height - height);
 			}
@@ -301,7 +345,15 @@ namespace customskin.Common.UI
 			SkinEditorIconButton.DrawWindowTitle(spriteBatch, bounds, Language.GetTextValue("Mods.customskin.UI.EditorWorkspace.PreviewTitle"));
 			Utils.DrawBorderString(spriteBatch, settings.PreviewMinimized ? "+" : "−", new Vector2(bounds.Right - 18, bounds.Y + 4), Color.White, 0.7f);
 			if (!settings.PreviewMinimized)
+			{
+				if (stacked && bounds.Width > 6 && bounds.Height > 35)
+				{
+					CalculatedStyle viewport = bodyViewport.GetDimensions();
+					int middle = (int)(viewport.Y + viewport.Height / 2);
+					spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(bounds.X + 4, middle, bounds.Width - 8, 1), new Color(79, 132, 164));
+				}
 				Utils.DrawBorderString(spriteBatch, "◢", new Vector2(bounds.Right - 14, bounds.Bottom - 16), Color.Silver, 0.6f);
+			}
 		}
 	}
 }

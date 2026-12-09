@@ -82,7 +82,7 @@ namespace customskin.Common.UI
 			canvas.InputBlocked = () => projectNameInput.Focused || leftSplitter.Dragging || rightSplitter.Dragging ||
 				floatingPreview.Capturing || SkinEditorInput.Hit(floatingPreview) || floatingParts.Capturing || SkinEditorInput.Hit(floatingParts);
 
-			framePane = new SkinEditorScrollPane(560); workspace.Append(framePane);
+			framePane = new SkinEditorScrollPane(FrameActionsHeight); workspace.Append(framePane);
 			UIElement right = framePane.Content;
 			AddHeading(right, WorkspaceText("Actions"), 0, 0, 0.48f);
 			AddHeading(right, WorkspaceText("Frames"), 0.52f, 0, 0.48f);
@@ -97,6 +97,15 @@ namespace customskin.Common.UI
 			UITextPanel<string> import = PercentButton(WorkspaceText("ImportSequence"), 0, 1, 516);
 			import.OnLeftClick += (_, _) => ImportAnimationSequence();
 			right.Append(import);
+			gripResetButton = PercentButton(UiText("ResetCurrentGrip"), 0, 1, 554);
+			gripResetButton.OnLeftClick += (_, _) =>
+			{
+				if (!canvas.CanCalibrateGrip) return;
+				EndStroke();
+				if (!document.SetGrip(SkinWeaponGrip.PreviewFrame(Pose), 0, 0)) return;
+				pendingDiscard = false;
+				RefreshLabels();
+			};
 
 			leftSplitter = new SkinEditorSplitter(delta => { settings.ColorPanelWidth = Math.Clamp(settings.ColorPanelWidth + delta, 140, 360); LayoutWorkspace(true); });
 			rightSplitter = new SkinEditorSplitter(delta => { settings.FramePanelWidth = Math.Clamp(settings.FramePanelWidth - delta, 180, 380); LayoutWorkspace(true); });
@@ -111,6 +120,20 @@ namespace customskin.Common.UI
 			BuildToolButtons(); BuildAnimationGroupButtons(); BuildFrameButtons(); BuildPartButtons(); BuildCanvasControlButtons();
 			ReloadReference(false); RefreshLabels();
 			Recalculate(); LayoutWorkspace(true);
+		}
+
+		private const int FrameActionsHeight = 560;
+		private const int FrameActionsWithResetHeight = 598;
+		private UITextPanel<string> gripResetButton = null!;
+
+		private void RefreshGripResetButton()
+		{
+			bool visible = canvas.CanCalibrateGrip;
+			if ((gripResetButton.Parent != null) == visible) return;
+			if (visible) framePane.Content.Append(gripResetButton);
+			else gripResetButton.Remove();
+			framePane.Content.Height.Set(visible ? FrameActionsWithResetHeight : FrameActionsHeight, 0);
+			framePane.Recalculate();
 		}
 
 		private void BuildColorsPanel()

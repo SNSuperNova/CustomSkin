@@ -33,10 +33,11 @@ namespace customskin.Common.Skins
 			byte[] legs = ReadBounded(Path.Combine(projectDirectory, "textures", "legs.png"), SkinPackageImporter.MaxImageBytes, "textures/legs.png");
 
 			SkinManifest manifest = SkinManifestValidator.ParseAndNormalize(manifestJson);
+			SkinCanvasProfile layout = SkinCanvasProfile.FromId(manifest.Profile);
 			PngInspector.ValidateRgba(icon, 80, 80, "icon.png");
-			PngInspector.ValidateRgba(head, 40, 1120, "textures/head.png");
-			PngInspector.ValidateRgba(body, 360, 224, "textures/body.png");
-			PngInspector.ValidateRgba(legs, 40, 1120, "textures/legs.png");
+			PngInspector.ValidateRgba(head, layout.Width, layout.VerticalHeight, "textures/head.png");
+			PngInspector.ValidateRgba(body, layout.BodyWidth, layout.BodyHeight, "textures/body.png");
+			PngInspector.ValidateRgba(legs, layout.Width, layout.VerticalHeight, "textures/legs.png");
 
 			string licensePath = Path.Combine(projectDirectory, "LICENSE.txt");
 			byte[]? license = File.Exists(licensePath)
@@ -79,9 +80,6 @@ namespace customskin.Common.Skins
 					if (files.LicenseText != null)
 						WriteEntry(archive, "LICENSE.txt", files.LicenseText);
 				}
-
-				if (new FileInfo(temporary).Length > SkinPackageImporter.MaxCompressedPackageBytes)
-					throw new SkinPackageException("package.size", "The compressed skin package exceeds the 1 MiB limit.");
 
 				_ = SkinPackageImporter.ValidateAndRead(temporary);
 				File.Move(temporary, fullOutput, overwrite: true);

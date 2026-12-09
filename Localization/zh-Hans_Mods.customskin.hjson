@@ -12,6 +12,11 @@ Configs: {
 			Tooltip: 限制服务器接受的单个标准化皮肤资源大小。协议自身的硬上限为 800 KiB。
 		}
 
+		MaxExpandedUploadKiB: {
+			Label: 扩展皮肤上传上限（KiB）
+			Tooltip: 只限制 64×80 扩展皮肤。设为 0 可禁止上传扩展皮肤。
+		}
+
 		MaxCachedResources: {
 			Label: 最大缓存皮肤数量
 			Tooltip: 服务器本次运行期间可保留的不同联机皮肤数量。
@@ -90,6 +95,27 @@ Network: {
 }
 
 UI: {
+	WeaponArmHoldExample: 持续持握（枪、弓及部分法杖）
+	WeaponArmGuitarExample: 星星吉他（静止持琴与拨弦）
+	BodyActionDownwardCast: 斜向下施法
+	WeaponArmFrameExample:
+		'''
+		第 {0} 帧 · {1} · {2}
+		典型用途：{3}
+		'''
+	UpgradeCanvasPrompt: 要创建更大画布的副本吗？原工程会保留。
+	KeepOriginalCanvas: 继续编辑原工程（40×56）
+	NewStandardProject: 原版尺寸 (40×56)
+	NewExpandedProject: 更大画布 (64×80)
+	GripCalibration: 挥砍武器握点: 拖动十字，或选中后用方向键微调
+	ArmGripCalibration: 持握类武器握点: 拖动十字，或选中后用方向键微调
+	ResetCurrentGrip: 重设武器锚点
+	GripOffset: 握点偏移：{0}，{1}
+	CreateExpandedCopy: 创建扩展副本（64×80）
+	ExpandedCopyName: "{0}（扩展副本）"
+	CanvasGroundToggle: 显示站立地面线
+	CanvasGroundLabel: 地面
+
 	Browser: {
 		Library: 皮肤库
 		Projects: 创作工程
@@ -172,7 +198,7 @@ UI: {
 	EditorCopyNext: 复制到下一帧
 	EditorImportSequence: 导入序列帧 {0}×{1}
 	EditorSequenceDialogTitle: 导入序列帧：{0} / {1}（需要 {2}×{3} PNG）
-	EditorSequenceDimensions: 序列图尺寸不正确。当前动画与部位需要 {0}×{1}，实际为 {2}×{3}。图片必须横向排列，宽度＝帧数×40，高度＝56。
+	EditorSequenceDimensions: 序列图尺寸不正确。当前动画与部位需要 {0}×{1}，实际为 {2}×{3}。请将和当前画布同尺寸的帧横向排列。
 	EditorSequenceImported: 已将“{0}”的 {2} 帧序列导入“{1}”，写入 {3} 个独立原生贴图格；本次导入可作为一次操作撤销。
 	EditorSequenceUnchanged: “{0} / {1}”的序列内容与当前贴图一致，没有产生修改。
 	EditorSequenceSharedSlotConflict: 无法导入“{0} / {1}”：序列第 {2} 帧与第 {3} 帧共用原生贴图格 {4}，但两帧图片不同。请让共享格对应帧保持完全一致后再导入。

@@ -17,6 +17,15 @@
       "modifications": "White, transparent background, resized."
     },
     {
+      "name": "sword",
+      "file": "Assets/UI/Icons/sword.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/sword.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
       "name": "eraser",
       "file": "Assets/UI/Icons/eraser.png",
       "size": 32,

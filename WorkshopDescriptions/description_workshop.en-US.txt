@@ -2,14 +2,14 @@
 
 [b]Author: Hayate[/b]
 
-Latest update: Refined the Skin Library and Skin Projects UI, fixed selection rendering with checkmarks, added idle-model project thumbnails, and increased action-preview zoom to 32x.
+Latest update: Smoother sword previews, a downward staff cast for Body Action 4, a relocated weapon anchor reset, and no stray “Material” line in tooltips. Sprite sequence import verified at both canvas sizes.
 
 CustomSkin is a humanoid appearance mod for tModLoader. Import, create, and use custom skins while retaining Terraria's native humanoid animation and weapon rendering.
 
 [h2]Main Features[/h2]
 
 [list]
-[*]Import and export standard [b].cskin[/b] packages
+[*]Import and export standard and expanded [b].cskin[/b] packages
 [*]Replace the head, torso, front and back arms, and legs
 [*]Per-character skin selection and animated previews
 [*]Multiplayer display between players using CustomSkin
@@ -17,7 +17,7 @@ CustomSkin is a humanoid appearance mod for tModLoader. Import, create, and use 
 [*]Edit by animation group, frame, and body part
 [*]Palette, color picker, eyedropper, eraser, flood fill, line, rectangle, ellipse, and rectangle move/copy tools
 [*]Import static PNG references for tracing or applying to a selected part
-[*]Import horizontal PNG sequences into the selected animation group and body part; each frame is [b]40x56[/b]
+[*]Import horizontal PNG sequences into the selected animation group and body part; use the current project's frame size ([b]40x56[/b] or [b]64x80[/b])
 [/list]
 
 [h2]How to Use[/h2]

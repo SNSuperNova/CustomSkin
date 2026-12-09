@@ -50,7 +50,7 @@ try
 		("bundled example package", () => ExpectValid(Path.Combine(root, "Assets", "TestSkin", "BundledExample.cskin"), "customskin.bundled_example")),
 		("valid package", () => ExpectValid(CreatePackage("valid.cskin", StandardEntries(manifest, icon, head, body, legs)))),
 		("wrong extension", () => ExpectError("package.extension", CreatePackage("wrong.zip", StandardEntries(manifest, icon, head, body, legs)))),
-		("compressed size limit", () => ExpectError("package.size", WriteBytes("large.cskin", RandomBytes(SkinPackageImporter.MaxCompressedPackageBytes + 1)))),
+		("compressed size limit", () => ExpectError("package.size", WriteBytes("large.cskin", RandomBytes(SkinPackageImporter.MaxExpandedProfilePackageBytes + 1)))),
 		("missing file", () => ExpectError("package.missingFile", CreatePackage("missing.cskin", StandardEntries(manifest, icon, head, body, legs).Where(entry => entry.Name != "textures/body.png")), "textures/body.png")),
 		("extra file", () => ExpectError("package.extra", CreatePackage("extra.cskin", StandardEntries(manifest, icon, head, body, legs).Append(("script.dll", new byte[] { 1 }))), "script.dll")),
 		("path traversal", () => ExpectError("package.path", CreatePackage("traversal.cskin", StandardEntries(manifest, icon, head, body, legs).Prepend(("../manifest.json", manifest))))),
@@ -77,6 +77,19 @@ try
 		("content hash stable", () => TestHashStable(manifest, icon, head, body, legs)),
 		("content hash detects mutation", () => TestHashMutation(manifest, icon, head, body, legs)),
 		("network resource round trip", TestNetworkResourceRoundTrip),
+		("expanded network resource and separate upload limit", TestExpandedNetwork),
+		("copper broadsword grip metadata round trip and strict validation", TestGripMetadata),
+		("editor grip edits stay separate from pixel changes", TestGripEditing),
+		("grip defaults, separate pose tracks, and live swing frame fallback", TestGripPoseTracks),
+		("weapon-arm examples select subsets without changing editor frame order", TestWeaponArmExamples),
+		("weapon preview cadence follows use time and animation duration", TestWeaponPreviewTicks),
+		("old character selections follow verified creator history only", TestSkinSelectionHistory),
+		("canvas upgrade choices localized in all nine languages", TestCanvasUpgradeLocalization),
+		("expanded package export, import and dimension mismatch", () => TestExpandedPackage(icon, head, body, legs)),
+		("expanded atlas padding preserves all native cells", TestExpandedAtlas),
+		("expanded draw frames preserve mirrored origins and crops", TestExpandedDrawFrames),
+		("grid and ground guides share the canvas transform without changing hit testing", TestCanvasGuides),
+		("expanded editing tools and sequence import reach the padded area", TestExpandedEditor),
 		("network resource detects mutation", TestNetworkResourceMutation),
 		("network resource rejects truncated payload", TestNetworkResourceTruncated),
 		("chunk transfer out of order", TestChunkTransferOutOfOrder),
@@ -133,6 +146,7 @@ try
 		("editor part selector screen-space icons labels and caching", TestEditorPartLayoutPresentation),
 		("editor selected part copy", TestEditorSelectedPartCopy),
 		("editor animation sequence import", TestEditorAnimationSequenceImport),
+		("editor sequence imports the longest animation on both canvas sizes", TestEditorAnimationSequenceCanvasSizes),
 		("editor animation sequence shared-slot guard", TestEditorAnimationSequenceSharedSlotGuard),
 		("editor gender-specific cells synchronize", TestEditorGenderSynchronization),
 		("editor pose composition and mirror", TestEditorPoseCompositionAndMirror),
@@ -144,6 +158,8 @@ try
 		("editor shared slot reporting", TestEditorSharedSlotReporting),
 		("editor undo history bounded", TestEditorUndoHistoryBounded),
 		("editor body-action weapon sweep", TestEditorBodyActionWeaponSweep),
+		("editor broadsword preview follows native phases and interpolates grip", TestBroadswordPreviewInterpolation),
+		("editor downward staff preview stays on body frame four", TestDownwardStaffPreview),
 		("editor PNG encoding", TestEditorPngEncoding)
 	};
 
@@ -224,14 +240,17 @@ void TestOptionalLicense()
 		throw new InvalidOperationException("An omitted license was not preserved as optional.");
 }
 
-SkinNetworkResource CreateNetworkResource()
+SkinNetworkResource CreateNetworkResource(SkinCanvasProfile? layout = null, SkinGripOffset[]? grips = null)
 {
+	layout ??= SkinCanvasProfile.Standard;
 	SkinManifest parsed = SkinManifestValidator.ParseAndNormalize(Encoding.UTF8.GetBytes(ValidManifest()));
+	parsed.Profile = layout.Id;
+	parsed.CopperBroadswordGrip = grips;
 	byte[] canonical = SkinManifestValidator.SerializeCanonical(parsed);
 	byte[] iconRgba = new byte[SkinNetworkResource.IconBytes];
-	byte[] headRgba = new byte[SkinNetworkResource.HeadBytes];
-	byte[] bodyRgba = new byte[SkinNetworkResource.BodyBytes];
-	byte[] legsRgba = new byte[SkinNetworkResource.LegsBytes];
+	byte[] headRgba = new byte[layout.VerticalBytes];
+	byte[] bodyRgba = new byte[layout.BodyBytes];
+	byte[] legsRgba = new byte[layout.VerticalBytes];
 	for (int i = 0; i < iconRgba.Length; i += 4) iconRgba[i + 3] = 255;
 	for (int i = 0; i < headRgba.Length; i += 4) headRgba[i + 3] = 255;
 	for (int i = 0; i < bodyRgba.Length; i += 4) bodyRgba[i + 3] = 255;
@@ -239,6 +258,300 @@ SkinNetworkResource CreateNetworkResource()
 	byte[] license = Encoding.UTF8.GetBytes("CC0\n");
 	string hash = SkinContentHasher.ComputeHash(canonical, iconRgba, headRgba, bodyRgba, legsRgba, license);
 	return new SkinNetworkResource { Hash = hash, Manifest = parsed, ManifestJson = canonical, IconRgba = iconRgba, HeadRgba = headRgba, BodyRgba = bodyRgba, LegsRgba = legsRgba, LicenseText = license };
+}
+
+void TestGripMetadata()
+{
+	var offsets = new[] { new SkinGripOffset(-4, 7), default, new SkinGripOffset(32, -32), default };
+	var expanded = CreateNetworkResource(SkinCanvasProfile.Expanded, offsets);
+	byte[] original = CreateNetworkResource(SkinCanvasProfile.Expanded).Serialize();
+	byte[] payload = expanded.Serialize();
+	if (original.SequenceEqual(payload) || !SkinNetworkResource.DeserializeAndValidate(payload, expanded.Hash)
+		.Manifest.CopperBroadswordGrip!.SequenceEqual(offsets))
+		throw new Exception("Grip metadata must be hashed and synchronized.");
+	if (Encoding.UTF8.GetString(CreateNetworkResource().ManifestJson).Contains("copperBroadswordGrip", StringComparison.Ordinal))
+		throw new Exception("Standard manifest bytes changed.");
+	string json = Encoding.UTF8.GetString(expanded.ManifestJson);
+	ExpectManifestError("manifest.grip", json.Replace(SkinCanvasProfile.ExpandedId, SkinCanvasProfile.StandardId));
+	ExpectManifestError("manifest.grip", json.Replace("\"x\":32", "\"x\":65"));
+	ExpectManifestError("manifest.grip", json.Replace("[{\"x\":-4,\"y\":7},{\"x\":0,\"y\":0},{\"x\":32,\"y\":-32},{\"x\":0,\"y\":0}]", "[]"));
+	var allZero = SkinManifestValidator.ParseAndNormalize(Encoding.UTF8.GetBytes(json
+		.Replace("\"x\":-4,\"y\":7", "\"x\":0,\"y\":0").Replace("\"x\":32,\"y\":-32", "\"x\":0,\"y\":0")));
+	if (allZero.CopperBroadswordGrip != null)
+		throw new Exception("Zero grips should normalize to the unmodified manifest.");
+}
+
+void TestGripEditing()
+{
+	var layout = SkinCanvasProfile.Expanded;
+	var doc = new SkinEditorDocument(new byte[layout.VerticalBytes], new byte[layout.BodyBytes], new byte[layout.VerticalBytes], layout: layout);
+	if (!doc.SetGrip(2, -80, 15) || doc.SetGrip(0, 1, 0) || doc.SetGrip(9, 1, 0) ||
+		doc.HasPixelChanges || !doc.HasGripChanges || !doc.IsDirty)
+		throw new Exception("Grip changes must be independently dirty and restricted to eligible frames.");
+	var expected = new SkinGripOffset(-64, 15);
+	if (doc.GetGrip(2) != expected || doc.GetGrip(1) != default ||
+		SkinWeaponGrip.ForDirection(expected, -1) != new SkinGripOffset(64, 15))
+		throw new Exception("Grip offsets must be clamped, isolated by frame, and mirrored only in X.");
+	var grips = doc.CopyGripOffsets()!;
+	doc.MarkSaved();
+	if (doc.IsDirty || !doc.MatchesSavedGrip(grips))
+		throw new Exception("Saving a grip left the project dirty.");
+	doc.SetGrip(2, 0, 0);
+	if (!doc.IsDirty || doc.CopyGripOffsets() != null)
+		throw new Exception("Resetting the only grip should remove it from the share package.");
+}
+
+void TestGripPoseTracks()
+{
+	var layout = SkinCanvasProfile.Expanded;
+	var frames = SkinEditorDocument.Poses.Where(p => SkinWeaponGrip.ShowsByDefault(layout, p)).ToArray();
+	if (!frames.Select(SkinWeaponGrip.PreviewFrame).SequenceEqual(Enumerable.Range(1, 8)) ||
+		SkinEditorDocument.Poses.Any(p => SkinWeaponGrip.ShowsByDefault(SkinCanvasProfile.Standard, p)))
+		throw new Exception("Grip should start visible in both supported groups only on expanded projects.");
+	var doc = new SkinEditorDocument(new byte[layout.VerticalBytes], new byte[layout.BodyBytes], new byte[layout.VerticalBytes], layout: layout);
+	doc.SetGrip(5, 61, -56);
+	var manifest = SkinManifestValidator.ParseAndNormalize(Encoding.UTF8.GetBytes(ValidManifest().Replace(SkinCanvasProfile.StandardId, layout.Id)));
+	manifest.WeaponArmPreviewGrip = doc.CopyGripOffsets(weaponArm: true);
+	var parsed = SkinManifestValidator.ParseAndNormalize(SkinManifestValidator.SerializeCanonical(manifest));
+	if (doc.GetGrip(1) != default || parsed.CopperBroadswordGrip != null ||
+		parsed.WeaponArmPreviewGrip?[0] != new SkinGripOffset(61, -56))
+		throw new Exception("The Megashark track must save without modifying the broadsword track.");
+	if (!new[] { 7, 16, 25, 34 }.Select(slot => SkinWeaponGrip.ResolveLiveFrame(LiveWeaponGripTrack.Hold, slot, 0, 12, 12)).SequenceEqual(Enumerable.Range(1, 4)) ||
+		new[] { -1, 0, 2, 3, 6, 35 }.Any(slot => SkinWeaponGrip.ResolveLiveFrame(LiveWeaponGripTrack.Hold, slot, 0, 12, 12) != 1))
+		throw new Exception("Held weapons must use the live stretch slot or fall back to the first frame.");
+	if (!new[] { 24, 18, 12, 6 }.Select(t => SkinWeaponGrip.ResolveLiveFrame(LiveWeaponGripTrack.AllArms, -1, 1, t, 24)).SequenceEqual(new[] { 1, 2, 3, 4 }) ||
+		SkinWeaponGrip.ResolveLiveFrame(LiveWeaponGripTrack.AllArms, 25, 1, 24, 24) != 3)
+		throw new Exception("Stellar Tune should use all four grip phases if no matching stretch cell is available.");
+	var swingOffsets = new[] { new SkinGripOffset(1, 2), default, default, new SkinGripOffset(4, 5) };
+	var armOffsets = new[] { new SkinGripOffset(6, 7), default, default, new SkinGripOffset(8, 9) };
+	if (SkinWeaponGrip.ResolveLiveOffset(LiveWeaponGripTrack.Swing, 4, swingOffsets, armOffsets) != swingOffsets[3] ||
+		SkinWeaponGrip.ResolveLiveOffset(LiveWeaponGripTrack.AllArms, 4, swingOffsets, armOffsets) != armOffsets[3] ||
+		SkinWeaponGrip.ResolveLiveOffset(LiveWeaponGripTrack.Hold, 1, swingOffsets, armOffsets) != armOffsets[0] ||
+		SkinWeaponGrip.ResolveLiveOffset(LiveWeaponGripTrack.Swing, 1, null, armOffsets) != default ||
+		SkinWeaponGrip.ResolveLiveOffset(LiveWeaponGripTrack.Hold, 1, swingOffsets, null) != default)
+		throw new Exception("Shared live weapon grips must select only their own animation track.");
+	var resource = CreateNetworkResource(layout);
+	resource.Manifest.WeaponArmPreviewGrip = parsed.WeaponArmPreviewGrip;
+	byte[] canonical = SkinManifestValidator.SerializeCanonical(resource.Manifest);
+	string hash = SkinContentHasher.ComputeHash(canonical, resource.IconRgba, resource.HeadRgba, resource.BodyRgba, resource.LegsRgba, resource.LicenseText);
+	var megashark = new SkinNetworkResource
+	{
+		Hash = hash, Manifest = resource.Manifest, ManifestJson = canonical,
+		IconRgba = resource.IconRgba, HeadRgba = resource.HeadRgba, BodyRgba = resource.BodyRgba, LegsRgba = resource.LegsRgba, LicenseText = resource.LicenseText
+	};
+	if (SkinNetworkResource.DeserializeAndValidate(megashark.Serialize(), hash).Manifest.WeaponArmPreviewGrip?[0] != new SkinGripOffset(61, -56))
+		throw new Exception("Megashark offsets did not survive the network resource round-trip.");
+	if (SkinWeaponGrip.ResolveSwingFrame(6, 2, 10, 24) != 4 ||
+		SkinWeaponGrip.ResolveSwingFrame(-1, 3, 24, 24) != 3 ||
+		!new[] { 24, 18, 12, 6 }.Select(a => SkinWeaponGrip.ResolveSwingFrame(2, 0, a, 24)).SequenceEqual(Enumerable.Range(1, 4)) ||
+		SkinWeaponGrip.ResolveSwingFrame(2, 0, 0, 24) != 0)
+		throw new Exception("Live swing fallback did not select the expected grip phases.");
+}
+
+void TestWeaponArmExamples()
+{
+	var editable = SkinEditorAnimationGroups.Get("weapon-arm");
+	if (!editable.Select(p => p.ExplicitFrontArm).SequenceEqual(new int?[] { 7, 16, 25, 34 }) ||
+		!editable.Select(SkinEditorAnimationGroups.ExampleFor).SequenceEqual(new[]
+		{
+			WeaponArmExample.Megashark, WeaponArmExample.StellarTune, WeaponArmExample.StellarTune, WeaponArmExample.StellarTune
+		}))
+		throw new Exception("Weapon examples must not change the four editable frames.");
+	if (!SkinEditorAnimationGroups.GetWeaponArmPreview(WeaponArmExample.Megashark).SequenceEqual(editable.Take(1)) ||
+		!SkinEditorAnimationGroups.GetWeaponArmPreview(WeaponArmExample.StellarTune).SequenceEqual(editable))
+		throw new Exception("Weapon examples do not preview the intended frame ranges.");
+}
+
+void TestWeaponPreviewTicks()
+{
+	var elapsed = Enumerable.Range(0, 36).Select(i => (ulong)i);
+	var gun = elapsed.Select(i => SkinEditorAnimationGroups.GetWeaponPreviewTick(i, 7, 7, 1)).ToArray();
+	if (gun.Any(t => t.FrameIndex != 0) ||
+		gun[0] != new WeaponPreviewTick(0, 7, 7) || gun[6] != new WeaponPreviewTick(0, 1, 1) || gun[7] != gun[0])
+		throw new Exception("Continuous fire should restart its use cycle without advancing the arm frame.");
+	var swing = elapsed.Select(i => SkinEditorAnimationGroups.GetWeaponPreviewTick(i, 24, 24, 3)).ToArray();
+	if (swing[0].FrameIndex != 0 || swing[8].FrameIndex != 1 || swing[16].FrameIndex != 2 || swing[24] != swing[0])
+		throw new Exception("Three frames should span one complete use animation.");
+	if (SkinEditorAnimationGroups.GetWeaponPreviewTick(10, 0, 0, 0) != new WeaponPreviewTick(0, 1, 1))
+		throw new Exception("Invalid preview timing must remain bounded.");
+	var guitar = Enumerable.Range(0, 79).Select(i => SkinEditorAnimationGroups.GetGuitarPreviewTick((ulong)i, 12, 6)).ToArray();
+	if (guitar.Take(30).Any(t => t != default) || guitar[78] != default ||
+		!guitar.Skip(30).Take(48).Select(t => t.AnimationRemaining).SequenceEqual(
+			Enumerable.Range(1, 12).Reverse().SelectMany(t => Enumerable.Repeat(t, 4))) ||
+		guitar[30].ItemTimeRemaining != 6 || guitar[50].ItemTimeRemaining != 1 || guitar[54].ItemTimeRemaining != 6)
+		throw new Exception("The guitar preview should hold idle, then replay every native use tick in order, slowed uniformly.");
+	if (SkinEditorPreviewMotion.WeaponArmAim(false) != 0f || SkinEditorPreviewMotion.WeaponArmAim(true) != -MathF.PI / 2f)
+		throw new Exception("The weapon arm comparison requires horizontal and vertical attack angles.");
+	foreach (SkinEditorPose pose in SkinEditorAnimationGroups.Get("weapon-arm"))
+	{
+		if (SkinEditorPreviewMotion.GetCanvasGripRotation(pose, 1) != -MathF.PI / 2f ||
+			SkinEditorPreviewMotion.GetCanvasGripRotation(pose, -1) != MathF.PI / 2f ||
+			SkinEditorPreviewMotion.GetWeaponRotation(pose, 1) != 0f)
+			throw new Exception("The canvas grip should point up in both mirror states without rotating the action thumbnail.");
+	}
+}
+
+void TestSkinSelectionHistory()
+{
+	var history = new Dictionary<string, string> { ["first"] = "second", ["second"] = "third", ["a"] = "b", ["b"] = "a", ["deleted"] = "missing" };
+	var installed = new HashSet<string> { "third", "unrelated" };
+	if (SkinSelectionHistory.Resolve("first", history, installed.Contains) != "third" ||
+		SkinSelectionHistory.Resolve("a", history, installed.Contains) != null ||
+		SkinSelectionHistory.Resolve("deleted", history, installed.Contains) != null ||
+		SkinSelectionHistory.Resolve(null, history, installed.Contains) != null)
+		throw new Exception("Creator updates must follow a known history and never substitute an unrelated skin.");
+	installed.Add("first");
+	if (SkinSelectionHistory.Resolve("first", history, installed.Contains) != "first")
+		throw new Exception("An explicitly selected, installed skin must take precedence over history.");
+}
+
+void TestExpandedNetwork()
+{
+	var standard = CreateNetworkResource().Serialize();
+	var expanded = CreateNetworkResource(SkinCanvasProfile.Expanded);
+	byte[] payload = expanded.Serialize();
+	var result = SkinNetworkResource.DeserializeAndValidate(payload, expanded.Hash);
+	if (result.Manifest.Profile != SkinCanvasProfile.ExpandedId || !payload.SequenceEqual(result.Serialize()))
+		throw new Exception("Expanded resource did not round-trip.");
+	var policy = new SkinNetworkPolicy(true, 800 * 1024, 8, 8 * 1024 * 1024, TimeSpan.Zero, null);
+	var disabled = new SkinNetworkPolicy(true, 800 * 1024, 8, 8 * 1024 * 1024, TimeSpan.Zero, null, 0);
+	if (!policy.CanBeginUpload(expanded.Hash, payload.Length) || policy.CanBeginUpload(expanded.Hash, 900 * 1024) ||
+		disabled.CanBeginUpload(expanded.Hash, payload.Length) || !disabled.CanBeginUpload(expanded.Hash, standard.Length))
+		throw new Exception("Standard and expanded upload limits must remain independent.");
+	if (policy.CanCache(expanded.Hash, payload.Length, 1, 8 * 1024 * 1024 - payload.Length + 1, false))
+		throw new Exception("Expanded payload exceeded the server cache budget.");
+	var chunks = new ChunkTransfer(payload.Length, (payload.Length + ChunkTransfer.ChunkSize - 1) / ChunkTransfer.ChunkSize, policy.GetUploadLimit(payload.Length));
+	for (int i = chunks.ChunkCount - 1; i >= 0; i--)
+	{
+		int offset = i * ChunkTransfer.ChunkSize;
+		chunks.AddChunk(i, payload.AsSpan(offset, Math.Min(payload.Length - offset, ChunkTransfer.ChunkSize)).ToArray());
+	}
+	if (!chunks.GetPayload().SequenceEqual(payload))
+		throw new Exception("The full expanded resource did not fit the existing chunk protocol.");
+	try
+	{
+		SkinNetworkResource.DeserializeAndValidate(payload[..^1], expanded.Hash);
+		throw new Exception("Truncated expanded resource was accepted.");
+	}
+	catch (SkinPackageException e) when (e.ErrorCode == "network.length") { }
+}
+
+void TestExpandedPackage(byte[] icon, byte[] oldHead, byte[] oldBody, byte[] oldLegs)
+{
+	var layout = SkinCanvasProfile.Expanded;
+	var manifest = Encoding.UTF8.GetBytes(ValidManifest().Replace(SkinCanvasProfile.StandardId, layout.Id));
+	ExpectError("png.dimensions", CreatePackage("expanded-wrong.cskin", StandardEntries(manifest, icon, oldHead, oldBody, oldLegs)));
+	byte[] head = RgbaPngEncoder.Encode(RandomBytes(layout.VerticalBytes), layout.Width, layout.VerticalHeight);
+	byte[] body = RgbaPngEncoder.Encode(RandomBytes(layout.BodyBytes), layout.BodyWidth, layout.BodyHeight);
+	byte[] legs = RgbaPngEncoder.Encode(RandomBytes(layout.VerticalBytes), layout.Width, layout.VerticalHeight);
+	var authored = SkinManifestValidator.ParseAndNormalize(manifest);
+	authored.CopperBroadswordGrip = new[] { default(SkinGripOffset), new SkinGripOffset(2, -3), default, default };
+	manifest = SkinManifestValidator.SerializeCanonical(authored);
+	string project = Path.Combine(tempRoot, "expanded-project");
+	foreach (var entry in StandardEntries(manifest, icon, head, body, legs))
+	{
+		string path = Path.Combine(project, entry.Name);
+		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+		File.WriteAllBytes(path, entry.Data);
+	}
+	string output = SkinProjectPackage.Export(project, Path.Combine(tempRoot, "expanded-export.cskin"));
+	if (new FileInfo(output).Length <= SkinPackageImporter.MaxCompressedPackageBytes)
+		throw new Exception("Fixture did not exercise the increased expanded package limit.");
+	var imported = SkinPackageImporter.ValidateAndRead(output);
+	if (imported.Manifest.Profile != layout.Id ||
+		!imported.Manifest.CopperBroadswordGrip!.SequenceEqual(authored.CopperBroadswordGrip) || !head.SequenceEqual(imported.HeadPng) ||
+		!body.SequenceEqual(imported.BodyPng) || !legs.SequenceEqual(imported.LegsPng))
+		throw new Exception("Expanded package changed during export/import.");
+}
+
+void TestExpandedAtlas()
+{
+	var layout = SkinCanvasProfile.Expanded;
+	foreach ((bool body, int columns, int rows) in new[] { (false, 1, 20), (true, 9, 4) })
+	{
+		int oldStride = 40 * columns * 4, newStride = 64 * columns * 4;
+		byte[] original = RandomBytes(oldStride * 56 * rows);
+		byte[] expanded = SkinCanvasProfile.ExpandAtlas(original, body);
+		for (int row = 0; row < rows; row++)
+		for (int col = 0; col < columns; col++)
+		for (int y = 0; y < layout.Height; y++)
+		for (int x = 0; x < layout.Width; x++)
+		{
+			int oldX = x - layout.PadX, oldY = y - layout.PadY;
+			int output = (row * layout.Height + y) * newStride + (col * layout.Width + x) * 4;
+			int input = (row * 56 + oldY) * oldStride + (col * 40 + oldX) * 4;
+			if ((uint)oldX < 40 && (uint)oldY < 56)
+			{
+				if (!expanded.AsSpan(output, 4).SequenceEqual(original.AsSpan(input, 4)))
+					throw new Exception("Native pixel shifted or changed when padding an atlas.");
+			}
+			else if (!expanded.AsSpan(output, 4).SequenceEqual(new byte[4]))
+				throw new Exception("Padding borrowed artwork from another frame.");
+		}
+	}
+}
+
+void TestExpandedDrawFrames()
+{
+	var layout = SkinCanvasProfile.Expanded;
+	if (!layout.TryExpandFrame(320, 168, 40, 56, true, out var full) ||
+		(full.X, full.Y, full.Width, full.Height) != (512, 240, 64, 80) ||
+		!layout.TryExpandFrame(0, 56 + 5, 34, 51, false, out var crop) ||
+		(crop.X, crop.Y, crop.Width, crop.Height) != (0, 97, 46, 63) ||
+		layout.TryExpandFrame(37, 0, 40, 56, true, out _))
+		throw new Exception("Incorrect expanded source rectangle or crop.");
+	foreach (var frame in new[] { full, crop })
+	foreach (bool flipX in new[] { false, true })
+	foreach (bool flipY in new[] { false, true })
+	{
+		var offset = frame.OriginOffset(flipX, flipY);
+		int mirroredX = flipX ? frame.Width - (frame.Left + 4) : frame.Left + 4;
+		int mirroredY = flipY ? frame.Height - (frame.Top + 6) : frame.Top + 6;
+		if (mirroredX - offset.X != (flipX ? frame.Width - frame.Left - frame.Right - 4 : 4) ||
+			mirroredY - offset.Y != (flipY ? frame.Height - frame.Top - frame.Bottom - 6 : 6))
+			throw new Exception("Origin compensation changed a native pixel location.");
+	}
+}
+
+void TestCanvasGuides()
+{
+	if (SkinCanvasProfile.Standard.GroundY != 52 || SkinCanvasProfile.Expanded.GroundY != 64)
+		throw new Exception("Standing ground line must move with the native frame, not the outer edge.");
+	foreach (var layout in new[] { SkinCanvasProfile.Standard, SkinCanvasProfile.Expanded })
+	foreach (int zoom in new[] { 4, 9, 16 })
+	{
+		var origin = SkinEditorViewport.GetOrigin(0, 0, 1600, 1600, zoom, 3, -2, layout);
+		for (int x = 0; x < 4; x++)
+		for (int y = 0; y < 4; y++)
+		{
+			if (SkinCanvasProfile.IsLightChecker(x, y) != ((x >= 2) != (y >= 2)) ||
+				!SkinEditorViewport.TryGetPixel(0, 0, 1600, 1600, zoom, 3, -2, origin.X + x * zoom + 1, origin.Y + y * zoom + 1,
+					true, out int px, out int py, layout) || px != layout.Width - 1 - x || py != y)
+				throw new Exception("Checker/guide coordinates changed access to individual pixels.");
+		}
+	}
+}
+
+void TestExpandedEditor()
+{
+	var layout = SkinCanvasProfile.Expanded;
+	SkinEditorDocument doc = new(new byte[layout.VerticalBytes], new byte[layout.BodyBytes], new byte[layout.VerticalBytes], layout: layout);
+	var idle = SkinEditorDocument.Poses[0];
+	var paint = new SkinEditorColor(111, 42, 9, 255);
+	doc.BeginStroke(SkinEditorPart.Legs, idle, SkinEditorGender.Male);
+	if (!doc.ApplyPixel(63, 79, paint) || doc.ApplyPixel(64, 79, paint))
+		throw new Exception("Expanded document did not bound 1×1 pixel edits.");
+	doc.CommitStroke();
+	if (doc.Compose(idle, SkinEditorGender.Male, mirror: true)[(79 * 64) * 4] != paint.R)
+		throw new Exception("Expanded canvas mirrors on the wrong axis.");
+	if (SkinEditorDrawing.GetShapePixels(SkinEditorTool.Rectangle, 62, 78, 64, 80, true, layout).Count != 4)
+		throw new Exception("Expanded shapes were clipped at the standard bounds.");
+	var data = new byte[64 * 80 * 4];
+	data[^1] = 255;
+	var result = doc.ImportAnimationSequence(SkinEditorPart.Head, new[] { idle }, SkinEditorGender.Male, new SkinReferenceImage(64, 80, data));
+	if (result.Status != SkinEditorSequenceImportStatus.Imported ||
+		doc.ComposeSelectedPart(SkinEditorPart.Head, idle, SkinEditorGender.Male, false)[^1] != 255)
+		throw new Exception("Sequence import did not reach the last expanded pixel.");
 }
 
 void TestNetworkResourceRoundTrip()
@@ -681,10 +994,24 @@ void TestSkinBrowserIconAssets()
 			throw new InvalidOperationException($"Icon manifest has an invalid size for {name}.");
 		PngInspector.ValidateRgba(File.ReadAllBytes(path), size, size, file);
 	}
-	foreach (string required in new[] { "library", "projects", "import", "folder-plus", "trash", "info", "restore", "folder", "edit", "use", "export", "exit" })
+	foreach (string required in new[] { "library", "projects", "import", "folder-plus", "trash", "info", "restore", "folder", "edit", "use", "export", "exit", "sword" })
 	{
 		if (!names.Contains(required))
 			throw new InvalidOperationException($"A browser action references an icon absent from the packaged manifest: {required}");
+	}
+}
+
+void TestCanvasUpgradeLocalization()
+{
+	string[] files = Directory.GetFiles(Path.Combine(root, "Localization"), "*_Mods.customskin.hjson");
+	if (files.Length != 9) throw new Exception("Expected nine locales.");
+	foreach (string file in files)
+	foreach (string key in new[] { "UpgradeCanvasPrompt", "KeepOriginalCanvas", "CreateExpandedCopy" })
+	{
+		string prefix = "\t" + key + ":";
+		string[] lines = File.ReadAllLines(file).Where(line => line.StartsWith(prefix, StringComparison.Ordinal)).ToArray();
+		if (lines.Length != 1 || string.IsNullOrWhiteSpace(ReadKnownLocalizationLeaf(lines[0][prefix.Length..])))
+			throw new Exception($"Missing or duplicate canvas upgrade text: {Path.GetFileName(file)} / {key}");
 	}
 }
 
@@ -798,6 +1125,45 @@ void TestEditorBodyActionWeaponSweep()
 	}
 	if (MathF.Abs(SkinEditorPreviewMotion.GetWeaponRotation(poses[0], -1) + rotations[0]) > 0.0001f)
 		throw new InvalidOperationException("Body-action preview weapon rotation is not mirrored for left-facing poses.");
+}
+
+void TestBroadswordPreviewInterpolation()
+{
+	const int duration = 24;
+	int[] frames = Enumerable.Range(1, duration).Reverse()
+		.Select(tick => SkinEditorPreviewMotion.GetBroadswordPreviewFrame(tick, duration)).ToArray();
+	if (!frames.SequenceEqual(Enumerable.Repeat(0, 9).Concat(Enumerable.Repeat(1, 8)).Concat(Enumerable.Repeat(2, 7))))
+		throw new Exception("A native broadsword swing must use only body atlas frames 1–3 in order.");
+	float lastPosition = -1f;
+	for (int remaining = duration; remaining >= 1; remaining--)
+	{
+		var (from, to, blend) = SkinEditorPreviewMotion.GetBroadswordPreviewBlend(remaining, duration);
+		float position = from + (to - from) * blend;
+		if (to != from + 1 || from < 0 || to > 2 || blend < 0f || blend > 1f ||
+			position < lastPosition || (lastPosition >= 0f && position - lastPosition > 0.2f))
+			throw new Exception("Neighboring grips must blend smoothly without wrapping into the previous swing.");
+		lastPosition = position;
+	}
+	if (SkinEditorPreviewMotion.GetBroadswordPreviewBlend(duration, duration) != (0, 1, 0f) || lastPosition != 2f)
+		throw new Exception("The swing should start at the first grip and end at the third grip.");
+}
+
+void TestDownwardStaffPreview()
+{
+	var poses = SkinEditorAnimationGroups.Get("body-action");
+	if (poses.Count != 4 || !poses.Select(SkinEditorPreviewMotion.IsDownwardStaffPose).SequenceEqual(new[] { false, false, false, true }) ||
+		SkinEditorAnimationGroups.Get("weapon-arm").Any(SkinEditorPreviewMotion.IsDownwardStaffPose))
+		throw new Exception("Only the fourth body-action pose should use the staff example.");
+	for (int remaining = 37; remaining >= 1; remaining--)
+	{
+		if (SkinEditorPreviewMotion.GetBodyActionPreviewFrame(true, remaining, 37) != 3 ||
+			SkinEditorPreviewMotion.GetBodyActionPreviewFrame(false, remaining, 37) >= 3)
+			throw new Exception("The staff should stay on frame four, independent of the sword's three phases.");
+	}
+	if (SkinEditorPreviewMotion.DownwardStaffAim <= 0.6f || SkinEditorPreviewMotion.DownwardStaffAim >= MathF.PI / 2f ||
+		SkinEditorPreviewMotion.GetCanvasGripRotation(poses[3], 1) != MathF.PI / 2f ||
+		SkinEditorPreviewMotion.GetCanvasGripRotation(poses[3], -1) != -MathF.PI / 2f)
+		throw new Exception("The staff needs a downward aim, mirrored on the canvas.");
 }
 
 string[] LocalizationShape(string path)
@@ -950,6 +1316,42 @@ void TestEditorAnimationSequenceImport()
 	}
 	catch (ArgumentException)
 	{
+	}
+}
+
+void TestEditorAnimationSequenceCanvasSizes()
+{
+	var poses = SkinEditorAnimationGroups.Get("ground-move");
+	if (poses.Count != 13) throw new Exception("Expected the 13-frame ground movement group.");
+	foreach (SkinCanvasProfile layout in new[] { SkinCanvasProfile.Standard, SkinCanvasProfile.Expanded })
+	{
+		SkinEditorDocument editor = new(new byte[layout.VerticalBytes], new byte[layout.BodyBytes], new byte[layout.VerticalBytes], layout: layout);
+		int width = poses.Count * layout.Width;
+		byte[] rgba = new byte[width * layout.Height * 4];
+		for (int frame = 0; frame < poses.Count; frame++)
+			WriteReferencePixel(rgba, width, (frame + 1) * layout.Width - 1, layout.Height - 1,
+				new SkinEditorColor((byte)(frame + 1), 72, 128, 255));
+		var png = RgbaPngEncoder.Encode(rgba, width, layout.Height);
+		var info = PngInspector.ValidateStatic(png, 4096, 4096, 4 * 1024 * 1024, "movement.png");
+		var result = editor.ImportAnimationSequence(SkinEditorPart.Head, poses, SkinEditorGender.Male,
+			new SkinReferenceImage(info.Width, info.Height, DecodeEditorPngPayload(png, info.Width, info.Height)));
+		if (result.Status != SkinEditorSequenceImportStatus.Imported || result.UniqueSlotCount != poses.Count)
+			throw new Exception($"{layout.Id}: should import every movement pose.");
+		for (int frame = 0; frame < poses.Count; frame++)
+		{
+			var pixel = editor.ReadTargetPixel(SkinEditorPart.Head, poses[frame], SkinEditorGender.Male, layout.Width - 1, layout.Height - 1);
+			if (pixel != new SkinEditorColor((byte)(frame + 1), 72, 128, 255))
+				throw new Exception($"{layout.Id}: strip split lost a pixel on the frame boundary.");
+		}
+		SkinCanvasProfile other = layout.IsExpanded ? SkinCanvasProfile.Standard : SkinCanvasProfile.Expanded;
+		int wrongWidth = poses.Count * other.Width;
+		try
+		{
+			editor.ImportAnimationSequence(SkinEditorPart.Head, poses, SkinEditorGender.Male,
+				new SkinReferenceImage(wrongWidth, other.Height, new byte[wrongWidth * other.Height * 4]));
+			throw new Exception($"{layout.Id}: accepted sequence at the other canvas size.");
+		}
+		catch (ArgumentException) { }
 	}
 }
 

@@ -61,6 +61,7 @@ namespace customskin.Common.Skins
 		public bool PartWindowMinimized { get; set; }
 		public bool ReferenceExpanded { get; set; }
 		public bool ShowGrid { get; set; } = true;
+		public bool ShowGroundLine { get; set; } = true;
 		public bool ShowBackground { get; set; } = true;
 		public bool MirrorPreview { get; set; }
 		public bool OnlySelectedPart { get; set; } = true;

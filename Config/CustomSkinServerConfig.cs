@@ -18,6 +18,11 @@ namespace customskin.Config
 		[Increment(10)]
 		public int MaxUploadKiB { get; set; } = 800;
 
+		[DefaultValue(1664)]
+		[Range(0, 1664)]
+		[Increment(16)]
+		public int MaxExpandedUploadKiB { get; set; } = 1664;
+
 		[DefaultValue(64)]
 		[Range(1, 256)]
 		public int MaxCachedResources { get; set; } = 64;
@@ -39,6 +44,7 @@ namespace customskin.Config
 				MaxCachedResources,
 				(long)MaxCachedResourceMiB * 1024 * 1024,
 				TimeSpan.FromSeconds(UploadCooldownSeconds),
-				BannedSkinHashes);
+				BannedSkinHashes,
+				Math.Clamp(MaxExpandedUploadKiB, 0, 1664) * 1024);
 	}
 }

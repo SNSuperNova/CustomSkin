@@ -18,6 +18,7 @@ namespace customskin.Common.Skins
 	public static class SkinPackageImporter
 	{
 		public const int MaxCompressedPackageBytes = 1024 * 1024;
+		public const int MaxExpandedProfilePackageBytes = 2 * 1024 * 1024;
 		public const int MaxExpandedPackageBytes = 2 * 1024 * 1024;
 		public const int MaxManifestBytes = 16 * 1024;
 		public const int MaxLicenseBytes = 64 * 1024;
@@ -41,8 +42,8 @@ namespace customskin.Common.Skins
 				throw new SkinPackageException("package.missing", "The selected .cskin file does not exist.");
 			if (!string.Equals(packageFile.Extension, ".cskin", StringComparison.OrdinalIgnoreCase))
 				throw new SkinPackageException("package.extension", "Skin packages must use the .cskin extension.");
-			if (packageFile.Length <= 0 || packageFile.Length > MaxCompressedPackageBytes)
-				throw new SkinPackageException("package.size", "The compressed skin package exceeds the 1 MiB limit.");
+			if (packageFile.Length <= 0 || packageFile.Length > MaxExpandedProfilePackageBytes)
+				throw new SkinPackageException("package.size", "The compressed skin package exceeds its size limit.");
 
 			try
 			{
@@ -82,10 +83,13 @@ namespace customskin.Common.Skins
 				RequireFile(files, "textures/legs.png");
 
 				SkinManifest manifest = SkinManifestValidator.ParseAndNormalize(files["manifest.json"]);
+				SkinCanvasProfile layout = SkinCanvasProfile.FromId(manifest.Profile);
+				if (!layout.IsExpanded && packageFile.Length > MaxCompressedPackageBytes)
+					throw new SkinPackageException("package.size", "The compressed standard skin package exceeds the 1 MiB limit.");
 				PngInspector.ValidateRgba(files["icon.png"], 80, 80, "icon.png");
-				PngInspector.ValidateRgba(files["textures/head.png"], 40, 1120, "textures/head.png");
-				PngInspector.ValidateRgba(files["textures/body.png"], 360, 224, "textures/body.png");
-				PngInspector.ValidateRgba(files["textures/legs.png"], 40, 1120, "textures/legs.png");
+				PngInspector.ValidateRgba(files["textures/head.png"], layout.Width, layout.VerticalHeight, "textures/head.png");
+				PngInspector.ValidateRgba(files["textures/body.png"], layout.BodyWidth, layout.BodyHeight, "textures/body.png");
+				PngInspector.ValidateRgba(files["textures/legs.png"], layout.Width, layout.VerticalHeight, "textures/legs.png");
 
 				return new ValidatedSkinPackage
 				{

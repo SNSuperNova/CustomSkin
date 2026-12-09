@@ -13,10 +13,12 @@ namespace customskin.Common.Networking
 			int maxCachedResources,
 			long maxCachedBytes,
 			TimeSpan uploadCooldown,
-			IEnumerable<string>? bannedHashes)
+			IEnumerable<string>? bannedHashes,
+			int maxExpandedUploadBytes = SkinNetworkResource.MaxSerializedBytes)
 		{
 			AllowUploads = allowUploads;
-			MaxUploadBytes = Math.Clamp(maxUploadBytes, 1, SkinNetworkResource.MaxSerializedBytes);
+			MaxUploadBytes = Math.Clamp(maxUploadBytes, 1, SkinNetworkResource.MaxStandardSerializedBytes);
+			MaxExpandedUploadBytes = Math.Clamp(maxExpandedUploadBytes, 0, SkinNetworkResource.MaxSerializedBytes);
 			MaxCachedResources = Math.Max(1, maxCachedResources);
 			MaxCachedBytes = Math.Max(1, maxCachedBytes);
 			UploadCooldown = uploadCooldown < TimeSpan.Zero ? TimeSpan.Zero : uploadCooldown;
@@ -33,6 +35,9 @@ namespace customskin.Common.Networking
 
 		public bool AllowUploads { get; }
 		public int MaxUploadBytes { get; }
+		public int MaxExpandedUploadBytes { get; }
+		public int GetUploadLimit(int totalBytes) => totalBytes >= SkinNetworkResource.MinExpandedSerializedBytes
+			? MaxExpandedUploadBytes : MaxUploadBytes;
 		public int MaxCachedResources { get; }
 		public long MaxCachedBytes { get; }
 		public TimeSpan UploadCooldown { get; }
@@ -42,7 +47,7 @@ namespace customskin.Common.Networking
 
 		public bool CanBeginUpload(string hash, int totalBytes)
 			=> AllowUploads && SkinNetworkResource.IsValidHash(hash) && !IsHashBanned(hash) &&
-				totalBytes > 0 && totalBytes <= MaxUploadBytes;
+				totalBytes > 0 && totalBytes <= GetUploadLimit(totalBytes);
 
 		public bool IsUploadCooldownElapsed(DateTime nowUtc, DateTime? lastRequestUtc)
 			=> lastRequestUtc == null || nowUtc - lastRequestUtc.Value >= UploadCooldown;

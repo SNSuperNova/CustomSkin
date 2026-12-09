@@ -10,12 +10,12 @@ namespace customskin.Common.Skins
 	public static partial class SkinManifestValidator
 	{
 		public const int CurrentSchemaVersion = 1;
-		public const string CurrentProfile = "terraria-humanoid-v1";
+		public const string CurrentProfile = SkinCanvasProfile.StandardId;
 
 		private static readonly string[] AllowedRootProperties =
 		{
 			"schemaVersion", "profile", "id", "name", "author", "version",
-			"description", "license", "hide"
+			"description", "license", "hide", "copperBroadswordGrip", "weaponArmPreviewGrip"
 		};
 
 		private static readonly string[] RequiredRootProperties =
@@ -66,8 +66,7 @@ namespace customskin.Common.Skins
 					throw new SkinPackageException("manifest.schema", $"Unsupported schemaVersion: {schemaVersion}.");
 
 				string profile = RequireText(root, "profile", 32);
-				if (!string.Equals(profile, CurrentProfile, StringComparison.Ordinal))
-					throw new SkinPackageException("manifest.profile", $"Unsupported profile: {profile}.");
+				SkinCanvasProfile layout = SkinCanvasProfile.FromId(profile);
 
 				string id = RequireText(root, "id", 96);
 				if (!SkinIdRegex().IsMatch(id))
@@ -90,6 +89,8 @@ namespace customskin.Common.Skins
 					Version = version,
 					Description = RequireText(root, "description", 500, allowEmpty: true),
 					License = root.TryGetProperty("license", out _) ? RequireText(root, "license", 64) : null,
+					CopperBroadswordGrip = ReadGrip(root, layout, "copperBroadswordGrip"),
+					WeaponArmPreviewGrip = ReadGrip(root, layout, "weaponArmPreviewGrip"),
 					Hide = new SkinHideOptions
 					{
 						Hair = RequireBool(hideElement, "hair"),
@@ -111,6 +112,26 @@ namespace customskin.Common.Skins
 			{
 				throw new SkinPackageException("manifest.json", "manifest.json is not valid strict JSON.", exception);
 			}
+		}
+
+		private static SkinGripOffset[]? ReadGrip(JsonElement root, SkinCanvasProfile layout, string property)
+		{
+			if (!root.TryGetProperty(property, out JsonElement offsets))
+				return null;
+			if (!layout.IsExpanded || offsets.ValueKind != JsonValueKind.Array || offsets.GetArrayLength() != SkinWeaponGrip.FrameCount)
+				throw new SkinPackageException("manifest.grip", $"{property} requires four offsets and the expanded profile.");
+			SkinGripOffset[] result = new SkinGripOffset[SkinWeaponGrip.FrameCount];
+			int index = 0;
+			foreach (JsonElement entry in offsets.EnumerateArray())
+			{
+				string[] fields = { "x", "y" };
+				ValidateObjectShape(entry, fields, fields, property);
+				int x = RequireInt(entry, "x"), y = RequireInt(entry, "y");
+				if (SkinWeaponGrip.Clamp(x, y) != new SkinGripOffset(x, y))
+					throw new SkinPackageException("manifest.grip", $"Grip offsets must be between -{SkinWeaponGrip.Limit} and +{SkinWeaponGrip.Limit} pixels.");
+				result[index++] = new SkinGripOffset(x, y);
+			}
+			return SkinWeaponGrip.Canonical(result);
 		}
 
 		public static byte[] SerializeCanonical(SkinManifest manifest)

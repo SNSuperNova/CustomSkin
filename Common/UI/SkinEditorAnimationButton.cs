@@ -5,9 +5,7 @@ using System;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.GameContent.UI.Elements;
-using Terraria.ID;
 using Terraria.Localization;
-using Terraria.ModLoader.UI;
 using Terraria.UI;
 
 namespace customskin.Common.UI
@@ -34,6 +32,7 @@ namespace customskin.Common.UI
 				dead = false,
 				whoAmI = -1,
 				direction = 1,
+				gravDir = 1f,
 				skinVariant = 0,
 				hair = 0,
 				head = -1,
@@ -50,7 +49,7 @@ namespace customskin.Common.UI
 			SkinPlayer skin = player.GetModPlayer<SkinPlayer>();
 			skin.IsVanillaAnimationPreview = true;
 			skin.VanillaPreviewState = state;
-			skin.VanillaPreviewWeaponType = state == "weapon-arm" ? ItemID.AmethystStaff : ItemID.CopperBroadsword;
+			skin.VanillaPreviewWeaponType = SkinPlayer.GetEditorPreviewWeaponType(state);
 			if (SkinPlayer.ShowsEditorPreviewWeapon(state))
 				Main.instance.LoadItem(skin.VanillaPreviewWeaponType);
 
@@ -76,7 +75,7 @@ namespace customskin.Common.UI
 			spriteBatch.Draw(pixel, new Rectangle(bounds.X, bounds.Y, 2, bounds.Height), edge);
 			spriteBatch.Draw(pixel, new Rectangle(bounds.Right - 2, bounds.Y, 2, bounds.Height), edge);
 			if (IsMouseHovering)
-				UICommon.TooltipMouseText(Language.GetTextValue($"Mods.customskin.UI.EditorStates.{StateKey(state)}"));
+				SkinTooltipState.ShowTooltip(Language.GetTextValue($"Mods.customskin.UI.EditorStates.{StateKey(state)}"));
 		}
 
 		private static string StateKey(string state) => state switch

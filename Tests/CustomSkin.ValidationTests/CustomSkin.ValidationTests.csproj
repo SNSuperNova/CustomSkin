@@ -8,6 +8,10 @@
 	<ItemGroup>
 		<Compile Include="..\..\Common\Skins\SkinPackageException.cs" Link="SkinPackageException.cs" />
 		<Compile Include="..\..\Common\Skins\SkinManifest.cs" Link="SkinManifest.cs" />
+		<Compile Include="..\..\Common\Skins\SkinCanvasProfile.cs" Link="SkinCanvasProfile.cs" />
+		<Compile Include="..\..\Common\Skins\SkinWeaponGrip.cs" Link="SkinWeaponGrip.cs" />
+		<Compile Include="..\..\Common\Skins\SkinSelectionHistory.cs" Link="SkinSelectionHistory.cs" />
+		<Compile Include="..\..\Common\Skins\SkinEditorAnimationGroups.cs" Link="SkinEditorAnimationGroups.cs" />
 		<Compile Include="..\..\Common\Skins\SkinManifestValidator.cs" Link="SkinManifestValidator.cs" />
 		<Compile Include="..\..\Common\Skins\PngInspector.cs" Link="PngInspector.cs" />
 		<Compile Include="..\..\Common\Skins\SkinPackageImporter.cs" Link="SkinPackageImporter.cs" />

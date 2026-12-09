@@ -10,15 +10,16 @@ namespace customskin.Common.Skins
 			=> first.A == 0 && second.A == 0 || first == second;
 
 		public static IReadOnlyList<(int X, int Y)> GetShapePixels(SkinEditorTool tool,
-			int x0, int y0, int x1, int y1, bool filled)
+			int x0, int y0, int x1, int y1, bool filled, SkinCanvasProfile? layout = null)
 		{
 			if (tool is not (SkinEditorTool.Line or SkinEditorTool.Rectangle or SkinEditorTool.Ellipse))
 				throw new ArgumentException("The selected tool does not draw a shape.", nameof(tool));
+			layout ??= SkinCanvasProfile.Standard;
 			List<(int X, int Y)> result = new();
-			bool[] included = new bool[SkinEditorDocument.CellWidth * SkinEditorDocument.CellHeight];
+			bool[] included = new bool[layout.Width * layout.Height];
 			int left = Math.Min(x0, x1), right = Math.Max(x0, x1);
 			int top = Math.Min(y0, y1), bottom = Math.Max(y0, y1);
-			if (right < 0 || left >= SkinEditorDocument.CellWidth || bottom < 0 || top >= SkinEditorDocument.CellHeight)
+			if (right < 0 || left >= layout.Width || bottom < 0 || top >= layout.Height)
 				return result;
 
 			if (tool == SkinEditorTool.Line)
@@ -27,8 +28,8 @@ namespace customskin.Common.Skins
 			}
 			else if (tool == SkinEditorTool.Rectangle)
 			{
-				for (int y = Math.Max(0, top); y <= Math.Min(SkinEditorDocument.CellHeight - 1, bottom); y++)
-					for (int x = Math.Max(0, left); x <= Math.Min(SkinEditorDocument.CellWidth - 1, right); x++)
+				for (int y = Math.Max(0, top); y <= Math.Min(layout.Height - 1, bottom); y++)
+					for (int x = Math.Max(0, left); x <= Math.Min(layout.Width - 1, right); x++)
 						if (filled || x == left || x == right || y == top || y == bottom)
 							Add(x, y);
 			}
@@ -43,13 +44,13 @@ namespace customskin.Common.Skins
 				Dictionary<int, (int Left, int Right)> rows = new();
 				RasterEllipse(left, top, right, bottom, (x, y) =>
 				{
-					if ((uint)y >= SkinEditorDocument.CellHeight) return;
+					if ((uint)y >= layout.Height) return;
 					if (rows.TryGetValue(y, out var row))
 						rows[y] = (Math.Min(row.Left, x), Math.Max(row.Right, x));
 					else rows[y] = (x, x);
 				});
 				foreach (var row in rows)
-					for (int x = Math.Max(0, row.Value.Left); x <= Math.Min(SkinEditorDocument.CellWidth - 1, row.Value.Right); x++)
+					for (int x = Math.Max(0, row.Value.Left); x <= Math.Min(layout.Width - 1, row.Value.Right); x++)
 						Add(x, row.Key);
 			}
 			else
@@ -60,9 +61,9 @@ namespace customskin.Common.Skins
 
 			void Add(int x, int y)
 			{
-				if ((uint)x >= SkinEditorDocument.CellWidth || (uint)y >= SkinEditorDocument.CellHeight)
+				if ((uint)x >= layout.Width || (uint)y >= layout.Height)
 					return;
-				int index = y * SkinEditorDocument.CellWidth + x;
+				int index = y * layout.Width + x;
 				if (included[index]) return;
 				included[index] = true;
 				result.Add((x, y));
