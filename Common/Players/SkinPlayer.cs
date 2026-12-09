@@ -35,6 +35,10 @@ namespace customskin.Common.Players
 		internal string VanillaPreviewState { get; set; } = "idle";
 		internal int VanillaPreviewWeaponType { get; set; } = ItemID.CopperBroadsword;
 		internal string? ManagerPreviewSkinHash { get; set; }
+		// These references belong only to isolated browser clones. The UI owns the
+		// textures and must release them when the project thumbnail leaves view.
+		internal SkinTextureSystem.TextureSet? BrowserPreviewTextures { get; set; }
+		internal string? ManagerPreviewState { get; set; }
 		internal string? EditorPreviewKey { get; set; }
 		internal string EditorPreviewState { get; set; } = "idle";
 		internal bool CoreAccessoryVisible { get; set; }
@@ -106,6 +110,8 @@ namespace customskin.Common.Players
 				? SkinEditorAnimationGroups.Get(VanillaPreviewState)
 				: IsEditorActionPreview
 				? SkinEditorAnimationGroups.Get(EditorPreviewState)
+				: ManagerPreviewState != null
+				? SkinEditorAnimationGroups.Get(ManagerPreviewState)
 				: SkinEditorDocument.Poses;
 			if (poses.Count == 0)
 				poses = SkinEditorDocument.Poses;
@@ -400,6 +406,8 @@ namespace customskin.Common.Players
 
 			if (IsManagerPreview)
 			{
+				if (BrowserPreviewTextures != null)
+					return !BrowserPreviewTextures.IsDisposed;
 				if (IsEditorActionPreview)
 					return EditorPreviewKey != null && ModContent.GetInstance<SkinTextureSystem>().GetEditorPreview(EditorPreviewKey) != null;
 				if (ManagerPreviewSkinHash != null)
@@ -438,6 +446,8 @@ namespace customskin.Common.Players
 			SkinTextureSystem textures = ModContent.GetInstance<SkinTextureSystem>();
 			if (IsManagerPreview)
 			{
+				if (BrowserPreviewTextures != null)
+					return BrowserPreviewTextures.IsDisposed ? null : BrowserPreviewTextures;
 				if (IsEditorActionPreview)
 					return EditorPreviewKey == null ? null : textures.GetEditorPreview(EditorPreviewKey);
 				if (ManagerPreviewSkinHash == null)

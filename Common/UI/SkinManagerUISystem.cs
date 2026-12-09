@@ -24,6 +24,8 @@ namespace customskin.Common.UI
 
 		private static void GuardPixelEditorClose(On_Player.orig_ToggleInv orig, Player player)
 		{
+			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinBrowserUI browser && browser.BlockInventoryClose())
+				return;
 			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinPixelEditorUI editor && editor.BlockInventoryClose())
 				return;
 			orig(player);
@@ -48,6 +50,8 @@ namespace customskin.Common.UI
 		public static void Open()
 		{
 			if (Main.gameMenu || !Main.LocalPlayer.active || Instance == null)
+				return;
+			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinBrowserUI browser && browser.BlockInventoryClose())
 				return;
 			if (Main.inFancyUI && Main.InGameUI?.CurrentState is SkinPixelEditorUI editor && editor.BlockInventoryClose())
 				return;

@@ -341,6 +341,96 @@
       "modifications": "White, transparent background, resized."
     },
     {
+      "name": "library",
+      "file": "Assets/UI/Icons/library.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/book-open.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "projects",
+      "file": "Assets/UI/Icons/projects.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/folder-pen.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "import",
+      "file": "Assets/UI/Icons/import.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/file-plus.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "folder-plus",
+      "file": "Assets/UI/Icons/folder-plus.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/folder-plus.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "trash",
+      "file": "Assets/UI/Icons/trash.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/trash.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "info",
+      "file": "Assets/UI/Icons/info.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/info.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "restore",
+      "file": "Assets/UI/Icons/restore.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/undo-2.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "folder",
+      "file": "Assets/UI/Icons/folder.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/folder-open.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "edit",
+      "file": "Assets/UI/Icons/edit.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/pencil.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
+      "name": "use",
+      "file": "Assets/UI/Icons/use.png",
+      "size": 32,
+      "library": "lucide",
+      "license": "ISC",
+      "source": "https://github.com/lucide-icons/lucide/blob/7faf87628a1ad6175975bc595344337ce14a7db4/icons/shirt.svg",
+      "modifications": "White, transparent background, resized."
+    },
+    {
       "name": "head",
       "file": "Assets/UI/Icons/head.png",
       "size": 64,

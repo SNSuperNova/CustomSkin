@@ -90,19 +90,65 @@ Network: {
 }
 
 UI: {
-	ManagerTitle: Gestionnaire CustomSkin
+	Browser: {
+		Library: Bibliothèque de skins
+		Projects: Projets de skins
+		Close: Fermer la fenêtre
+		CloseDetails: Fermer les détails
+		CharacterScope: Personnage : {0}
+		SkinCount: Skins : {0}
+		ProjectCount: Projets : {0}
+		ImportAndUse: Importer et utiliser le skin
+		SkinTrash: Corbeille des skins
+		OriginalAppearance: Apparence d’origine
+		SelectedDisabled: Sélectionné · Désactivé
+		NeedsAccessory: Sélectionné · Afficher l’accessoire cœur pour l’activer
+		Using: En cours d’utilisation
+		MySkins: Mes skins
+		NoSkin: Aucun skin personnalisé
+		SavedPerCharacter: Enregistré avec ce personnage
+		Author: Auteur : {0}
+		TrashPreviewHint: Consulter la corbeille ne change pas le skin actuel.
+		LibraryEmpty: Aucun skin pour le moment. Importez un paquet .cskin ou créez votre propre skin.
+		Details: Détails
+		MoveToTrash: Déplacer vers la corbeille
+		SkinDetailsBody:
+			'''
+			Skin : {0}
+			Auteur : {1}
+			Version : {2}
+			Empreinte : {3}
+			'''
+		MyProjects: Mes projets
+		ProjectPreview: Aperçu du projet
+		NoProject: Aucun projet sélectionné
+		ProjectDraft: Brouillon
+		ProjectReady: Dans la bibliothèque de skins
+		ProjectApplied: Actuellement sélectionné
+		ProjectNeedsRepair: Réparation nécessaire
+		NewProject: Nouveau projet
+		EditProject: Modifier le projet
+		UseProject: Utiliser le skin (ajoute ou met à jour la bibliothèque)
+		OpenProjectDirectory: Ouvrir le dossier du projet
+		OpenProjectTrash: Ouvrir la corbeille des projets
+		EmptyProjects: Aucun projet pour le moment. Créez un nouveau projet pour commencer à dessiner.
+		ProjectCreated: Projet créé : {0}
+		ProjectTrashOpened: Corbeille des projets ouverte : {0}
+	}
+
+	ManagerTitle: Bibliothèque de skins
 	ImportInbox: Importer la boîte de réception
 	// ImportSkin: Import Skin
 	// ImportSkinDialogTitle: Select a shared .cskin package
-	// ImportSkinHint: Click Import Skin to select a shared .cskin file directly. A successfully imported skin is selected immediately.
+	ImportSkinHint: Utilisez l’icône d’importation pour choisir un fichier .cskin partagé ; une fois importé, il sera sélectionné pour ce personnage.
 	// ImportedSkin: Imported and selected: {0}
 	// ImportedExistingSkin: This skin is already installed and is now selected: {0}
 	InstallExample: Installer l'exemple
-	OpenCreator: Créer un skin
-	CreatorTitle: Créateur CustomSkin
+	OpenCreator: Projets de skins
+	CreatorTitle: Projets de skins
 	CreateTemplate: Créer un modèle
 	OpenProjectFolder: Ouvrir le dossier
-	RefreshAndUse: Actualiser et utiliser
+	RefreshAndUse: Utiliser le skin
 	ExportPackage: Exporter le paquet
 	DeleteProject: Supprimer le projet
 	OpenPixelEditor: Éditeur de pixels
@@ -219,7 +265,7 @@ UI: {
 		SelectionCancel: Annuler la sélection (Esc)
 		SaveProject: Enregistrer le projet (Ctrl+S)
 		ReloadProject: Recharger le projet
-		BackToCreator: Retour à la création de skins
+		BackToCreator: Retour aux projets de skins
 		ImportSequence: Importer une séquence
 		LeftShoulder: Épaule gauche
 		RightShoulder: Épaule droite
@@ -271,7 +317,7 @@ UI: {
 		NativeSpecial: Jambes natives spéciales
 	}
 
-	CreatorHint: Créer un modèle génère et ouvre ici un dossier modifiable : {0}
+	CreatorHint: Créez un projet avec « Nouveau projet ». Dossier des projets : {0}
 	NoCreatorProjects: Aucun projet de création. Cliquez sur Créer un modèle pour commencer ; Python et les agents externes ne sont pas nécessaires.
 	NoCreatorProjectSelected: Créez ou sélectionnez d'abord un projet de skin.
 	ProjectNotLoaded: Non importé
@@ -283,12 +329,12 @@ UI: {
 		Dossier : {1}
 		Dernière révision importée : {2}
 		'''
-	TemplateCreated: Modèle créé et dossier ouvert : {0}
+	TemplateCreated: Projet créé : {0}
 	TemplateDefaultName: Nouveau skin {0}
 	TemplateDefaultAuthor: Joueur
 	TemplateDefaultDescription: Créé avec le modèle CustomSkin intégré au jeu.
 	ProjectFolderOpened: Dossier du projet ouvert : {0}
-	ProjectRefreshed: Images rechargées et appliquées au personnage actuel : {0}
+	ProjectRefreshed: Skin ajouté ou mis à jour dans la bibliothèque et sélectionné pour ce personnage : {0}
 	ProjectExported: Paquet de partage exporté et dossier d'exportation ouvert : {0}
 	ConfirmDeleteProject: Cliquez à nouveau sur Supprimer le projet pour déplacer « {0} » vers le dossier CreatorTrash récupérable. Sa copie installée dans la bibliothèque ne sera pas supprimée.
 	ProjectDeleted: Le projet « {0} » a été déplacé vers CreatorTrash : {1}. Son skin installé reste disponible dans le gestionnaire.
@@ -337,7 +383,7 @@ UI: {
 		Manifest: Corrigez le champ manifest.json indiqué ou exportez à nouveau depuis un projet de création standard.
 		Image: Réexportez le fichier indiqué avec les dimensions requises au format PNG RGBA 8 bits non entrelacé.
 		License: Enregistrez LICENSE.txt en UTF-8 valide sous 64 KiB, ou omettez-le car le fichier de licence est facultatif.
-		Creator: Restaurez les noms de fichiers et dossiers requis par le modèle, enregistrez les PNG, puis cliquez à nouveau sur Actualiser et utiliser.
+		Creator: Restaurez les fichiers requis du projet, enregistrez les PNG et réessayez avec l’icône « Utiliser le skin » du projet.
 		Repository: Vérifiez que le skin existe encore dans la bibliothèque et réimportez-le ; conservez le code d'erreur si le problème persiste.
 		Unknown: Conservez le code et le détail de l'erreur lors du signalement ; ne contournez pas la validation en supprimant des fichiers requis.
 	}

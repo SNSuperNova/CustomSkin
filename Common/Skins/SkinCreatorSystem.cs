@@ -19,6 +19,7 @@ namespace customskin.Common.Skins
 		public required string DirectoryPath { get; init; }
 		public required string FolderName { get; init; }
 		public required string DisplayName { get; set; }
+		public string Author { get; init; } = string.Empty;
 		public string? LastImportedHash { get; init; }
 		public string? ErrorCode { get; init; }
 		public string? ErrorMessage { get; init; }
@@ -206,7 +207,7 @@ namespace customskin.Common.Skins
 				settings.PreviewY = SafeRange(settings.PreviewY, 0, 1, 1);
 				settings.PreviewWidth = SafeRange(settings.PreviewWidth, 140, 800, 140);
 				settings.PreviewHeight = SafeRange(settings.PreviewHeight, 144, 800, 144);
-				settings.PreviewScale = SafeRange(settings.PreviewScale, 1, 6, 2);
+				settings.PreviewScale = SkinEditorSettings.ClampPreviewScale(settings.PreviewScale);
 				settings.PartWindowX = SafeRange(settings.PartWindowX, 0, 1, 0);
 				settings.PartWindowY = SafeRange(settings.PartWindowY, 0, 1, 0);
 				settings.PartWindowWidth = SafeRange(settings.PartWindowWidth, 168, 800, 168);
@@ -465,6 +466,13 @@ namespace customskin.Common.Skins
 
 		public string LoadPreview(SkinCreatorProject project)
 		{
+			NormalizedSkinPackage normalized = ReadPreviewPackage(project);
+			ModContent.GetInstance<SkinTextureSystem>().SetCreatorPreview(normalized);
+			return normalized.Hash;
+		}
+
+		public NormalizedSkinPackage ReadPreviewPackage(SkinCreatorProject project)
+		{
 			EnsureProjectChild(project.DirectoryPath);
 			SkinProjectFiles files = SkinProjectPackage.Read(project.DirectoryPath);
 			ValidatedSkinPackage package = new()
@@ -476,9 +484,7 @@ namespace customskin.Common.Skins
 				LegsPng = files.LegsPng,
 				LicenseText = files.LicenseText
 			};
-			NormalizedSkinPackage normalized = SkinNormalizer.Normalize(package);
-			ModContent.GetInstance<SkinTextureSystem>().SetCreatorPreview(normalized);
-			return normalized.Hash;
+			return SkinNormalizer.Normalize(package);
 		}
 
 		public string DeleteProject(SkinCreatorProject project)
@@ -510,6 +516,12 @@ namespace customskin.Common.Skins
 		{
 			Directory.CreateDirectory(ExportsPath);
 			OpenDirectory(ExportsPath);
+		}
+
+		public void OpenTrashDirectory()
+		{
+			Directory.CreateDirectory(CreatorTrashPath);
+			OpenDirectory(CreatorTrashPath);
 		}
 
 		private SkinCreatorProject LoadProjectRecord(string directory)
@@ -545,6 +557,7 @@ namespace customskin.Common.Skins
 					DirectoryPath = directory,
 					FolderName = folderName,
 					DisplayName = files.Manifest.Name,
+					Author = files.Manifest.Author,
 					LastImportedHash = state.LastImportedHash
 				};
 			}

@@ -2,7 +2,7 @@
 
 [b]Author: Hayate[/b]
 
-Latest update: Improved the pixel editor UI and added flood fill, line, rectangle, and ellipse tools.
+Latest update: Refined the Skin Library and Skin Projects UI, fixed selection rendering with checkmarks, added idle-model project thumbnails, and increased action-preview zoom to 32x.
 
 CustomSkin is a humanoid appearance mod for tModLoader. Import, create, and use custom skins while retaining Terraria's native humanoid animation and weapon rendering.
 
@@ -23,11 +23,11 @@ CustomSkin is a humanoid appearance mod for tModLoader. Import, create, and use 
 [h2]How to Use[/h2]
 
 [list]
-[*]Press [b]K[/b] in a world to open the skin manager; the key can be changed in keybind settings
+[*]Press [b]K[/b] in a world to open the Skin Library; the key can be changed in keybind settings
 [*]Alternatively, enter [b]/cskin[/b] in chat
 [*]If multiplayer skins are missing or out of sync, enter [b]/cskinreload[/b]
-[*]Use “Import Skin” to select a shared .cskin file
-[*]Use “Create Skin” to create a template, edit it, save the project, or export a package
+[*]Use the import icon to select and apply a shared .cskin file
+[*]Create projects in the Skin Projects tab; each row exposes edit, use, export, folder, and delete icons with hover hints
 [/list]
 
 [h2]Privacy and Compatibility[/h2]

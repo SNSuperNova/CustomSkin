@@ -90,19 +90,65 @@ Network: {
 }
 
 UI: {
-	ManagerTitle: Менеджер CustomSkin
+	Browser: {
+		Library: Библиотека скинов
+		Projects: Проекты скинов
+		Close: Закрыть окно
+		CloseDetails: Закрыть сведения
+		CharacterScope: Персонаж: {0}
+		SkinCount: Скины: {0}
+		ProjectCount: Проекты: {0}
+		ImportAndUse: Импортировать и использовать скин
+		SkinTrash: Корзина скинов
+		OriginalAppearance: Исходный облик
+		SelectedDisabled: Выбран · Отключён
+		NeedsAccessory: Выбран · Для включения отобразите аксессуар-ядро
+		Using: Используется
+		MySkins: Мои скины
+		NoSkin: Без собственного скина
+		SavedPerCharacter: Сохранён для этого персонажа
+		Author: Автор: {0}
+		TrashPreviewHint: Просмотр корзины не меняет текущий скин.
+		LibraryEmpty: Скинов пока нет. Импортируйте пакет .cskin или создайте собственный скин.
+		Details: Сведения
+		MoveToTrash: Переместить в корзину
+		SkinDetailsBody:
+			'''
+			Скин: {0}
+			Автор: {1}
+			Версия: {2}
+			Хеш: {3}
+			'''
+		MyProjects: Мои проекты
+		ProjectPreview: Предпросмотр проекта
+		NoProject: Проект не выбран
+		ProjectDraft: Черновик
+		ProjectReady: В библиотеке скинов
+		ProjectApplied: Выбран сейчас
+		ProjectNeedsRepair: Требуется исправление
+		NewProject: Новый проект
+		EditProject: Редактировать проект
+		UseProject: Использовать скин (добавить или обновить в библиотеке)
+		OpenProjectDirectory: Открыть папку проекта
+		OpenProjectTrash: Открыть корзину проектов
+		EmptyProjects: Проектов пока нет. Создайте новый проект, чтобы начать рисовать.
+		ProjectCreated: Создан проект: {0}
+		ProjectTrashOpened: Открыта корзина проектов: {0}
+	}
+
+	ManagerTitle: Библиотека скинов
 	ImportInbox: Импорт из входящих
 	// ImportSkin: Import Skin
 	// ImportSkinDialogTitle: Select a shared .cskin package
-	// ImportSkinHint: Click Import Skin to select a shared .cskin file directly. A successfully imported skin is selected immediately.
+	ImportSkinHint: Выберите общий файл .cskin с помощью значка импорта. После успешного импорта он будет выбран для этого персонажа.
 	// ImportedSkin: Imported and selected: {0}
 	// ImportedExistingSkin: This skin is already installed and is now selected: {0}
 	InstallExample: Установить пример
-	OpenCreator: Создать скин
-	CreatorTitle: Создание CustomSkin
+	OpenCreator: Проекты скинов
+	CreatorTitle: Проекты скинов
 	CreateTemplate: Создать шаблон
 	OpenProjectFolder: Открыть папку
-	RefreshAndUse: Обновить и применить
+	RefreshAndUse: Использовать скин
 	ExportPackage: Экспортировать пакет
 	DeleteProject: Удалить проект
 	OpenPixelEditor: Пиксельный редактор
@@ -219,7 +265,7 @@ UI: {
 		SelectionCancel: Отменить выделение (Esc)
 		SaveProject: Сохранить проект (Ctrl+S)
 		ReloadProject: Перезагрузить проект
-		BackToCreator: Вернуться к созданию скинов
+		BackToCreator: К проектам скинов
 		ImportSequence: Импорт последовательности
 		LeftShoulder: Левое плечо
 		RightShoulder: Правое плечо
@@ -271,7 +317,7 @@ UI: {
 		NativeSpecial: Особые стандартные ноги
 	}
 
-	CreatorHint: Создать шаблон создаёт и открывает здесь редактируемую папку: {0}
+	CreatorHint: Создайте проект с помощью «Новый проект». Папка проектов: {0}
 	NoCreatorProjects: Проектов пока нет. Нажмите Создать шаблон; Python и внешние агенты не требуются.
 	NoCreatorProjectSelected: Сначала создайте или выберите проект скина.
 	ProjectNotLoaded: Не импортирован
@@ -283,12 +329,12 @@ UI: {
 		Папка: {1}
 		Последняя импортированная версия: {2}
 		'''
-	TemplateCreated: Шаблон создан, папка открыта: {0}
+	TemplateCreated: Проект создан: {0}
 	TemplateDefaultName: Новый скин {0}
 	TemplateDefaultAuthor: Игрок
 	TemplateDefaultDescription: Создано с помощью внутриигрового шаблона CustomSkin.
 	ProjectFolderOpened: Папка проекта открыта: {0}
-	ProjectRefreshed: Изображения перезагружены и применены к текущему персонажу: {0}
+	ProjectRefreshed: Скин добавлен или обновлён в библиотеке и выбран для этого персонажа: {0}
 	ProjectExported: Пакет для обмена экспортирован, папка экспорта открыта: {0}
 	ConfirmDeleteProject: Ещё раз нажмите Удалить проект, чтобы переместить «{0}» в восстанавливаемую папку CreatorTrash. Установленная копия в библиотеке не будет удалена.
 	ProjectDeleted: Проект «{0}» перемещён в CreatorTrash: {1}. Установленный скин остаётся доступен в менеджере.
@@ -337,7 +383,7 @@ UI: {
 		Manifest: Исправьте указанное поле manifest.json или снова экспортируйте стандартный авторский проект.
 		Image: Снова экспортируйте указанный файл с нужными размерами в нечересстрочном 8-битном формате RGBA PNG.
 		License: Сохраните LICENSE.txt в корректной кодировке UTF-8 размером менее 64 KiB или не добавляйте его — файл лицензии необязателен.
-		Creator: Восстановите требуемые имена файлов и папки шаблона, сохраните PNG и снова нажмите Обновить и применить.
+		Creator: Восстановите необходимые файлы проекта, сохраните PNG и повторите попытку с помощью значка «Использовать скин» у проекта.
 		Repository: Убедитесь, что скин ещё есть в библиотеке, и импортируйте снова; сохраните код ошибки, если проблема останется.
 		Unknown: При сообщении о проблеме сохраните код и подробности; не обходите проверку удалением обязательных файлов.
 	}

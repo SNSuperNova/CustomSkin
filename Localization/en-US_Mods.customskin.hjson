@@ -72,10 +72,10 @@ Configs: {
 	}
 }
 
-Keybinds.OpenSkinManager.DisplayName: Open Skin Manager
+Keybinds.OpenSkinManager.DisplayName: Open Skin Library
 
 Commands: {
-	Description: Open the CustomSkin manager or reload multiplayer skins.
+	Description: Open the CustomSkin library or reload multiplayer skins.
 	Usage: Usage: /cskin or /cskinreload
 }
 
@@ -90,19 +90,65 @@ Network: {
 }
 
 UI: {
-	ManagerTitle: CustomSkin Manager
+	Browser: {
+		Library: Skin Library
+		Projects: Skin Projects
+		Close: Close Window
+		CloseDetails: Close Details
+		CharacterScope: Character: {0}
+		SkinCount: "{0} skins"
+		ProjectCount: "{0} projects"
+		ImportAndUse: Import and Use Skin
+		SkinTrash: Skin Trash
+		OriginalAppearance: Original Appearance
+		SelectedDisabled: Selected · Disabled
+		NeedsAccessory: Selected · Show Core Accessory to Enable
+		Using: In Use
+		MySkins: My Skins
+		NoSkin: No Custom Skin
+		SavedPerCharacter: Saved with this character
+		Author: Author: {0}
+		TrashPreviewHint: Viewing Trash does not change the current skin.
+		LibraryEmpty: No skins yet. Import a .cskin package or create your own.
+		Details: Details
+		MoveToTrash: Move to Trash
+		SkinDetailsBody:
+			'''
+			Skin: {0}
+			Author: {1}
+			Version: {2}
+			Hash: {3}
+			'''
+		MyProjects: My Projects
+		ProjectPreview: Project Preview
+		NoProject: No Project Selected
+		ProjectDraft: Draft
+		ProjectReady: In Skin Library
+		ProjectApplied: Currently Selected
+		ProjectNeedsRepair: Needs Repair
+		NewProject: New Project
+		EditProject: Edit Project
+		UseProject: Use Skin (Adds or Updates Library)
+		OpenProjectDirectory: Open Project Folder
+		OpenProjectTrash: Open Project Trash Folder
+		EmptyProjects: No projects yet. Create a new project to start drawing.
+		ProjectCreated: Created project: {0}
+		ProjectTrashOpened: Opened project trash folder: {0}
+	}
+
+	ManagerTitle: CustomSkin Skin Library
 	ImportInbox: Import Inbox
 	ImportSkin: Import Skin
 	ImportSkinDialogTitle: Select a shared .cskin package
-	ImportSkinHint: Click Import Skin to select a shared .cskin file directly. A successfully imported skin is selected immediately.
+	ImportSkinHint: Use the import icon to select a shared .cskin file; a successful import selects it for this character.
 	ImportedSkin: Imported and selected: {0}
 	ImportedExistingSkin: This skin is already installed and is now selected: {0}
 	InstallExample: Install Example
-	OpenCreator: Create Skin
-	CreatorTitle: CustomSkin Creator
+	OpenCreator: Skin Projects
+	CreatorTitle: CustomSkin Skin Projects
 	CreateTemplate: Create Template
 	OpenProjectFolder: Open Folder
-	RefreshAndUse: Refresh & Use
+	RefreshAndUse: Use Skin
 	ExportPackage: Export Package
 	DeleteProject: Delete Project
 	OpenPixelEditor: Pixel Editor
@@ -219,7 +265,7 @@ UI: {
 		SelectionCancel: Cancel Selection (Esc)
 		SaveProject: Save Project (Ctrl+S)
 		ReloadProject: Reload Project
-		BackToCreator: Back to Skin Creator
+		BackToCreator: Back to Skin Projects
 		ImportSequence: Import Sequence
 		LeftShoulder: Left Shoulder
 		RightShoulder: Right Shoulder
@@ -271,7 +317,7 @@ UI: {
 		NativeSpecial: Special/Compatibility Legs
 	}
 
-	CreatorHint: Create Template generates and opens an editable folder here: {0}
+	CreatorHint: Create a project with New Project. Project folder: {0}
 	NoCreatorProjects: No creator projects yet. Click Create Template to begin; Python and external agents are not required.
 	NoCreatorProjectSelected: Create or select a skin creator project first.
 	ProjectNotLoaded: Not imported
@@ -283,12 +329,12 @@ UI: {
 		Folder: {1}
 		Last imported revision: {2}
 		'''
-	TemplateCreated: Template created and folder opened: {0}
+	TemplateCreated: Created project: {0}
 	TemplateDefaultName: New Skin {0}
 	TemplateDefaultAuthor: Player
 	TemplateDefaultDescription: Created with the in-game CustomSkin template.
 	ProjectFolderOpened: Creator folder opened: {0}
-	ProjectRefreshed: Images reloaded and applied to the current character: {0}
+	ProjectRefreshed: Added or updated the skin in the library and selected it for this character: {0}
 	ProjectExported: Sharing package exported and export folder opened: {0}
 	ConfirmDeleteProject: Click Delete Project again to move “{0}” to the recoverable CreatorTrash folder. Its installed library copy will not be deleted.
 	ProjectDeleted: Creator project “{0}” was moved to CreatorTrash: {1}. Its installed skin remains available in the skin manager.
@@ -337,7 +383,7 @@ UI: {
 		Manifest: Fix the indicated manifest.json field, or export again from a standard authoring project.
 		Image: Re-export the indicated file using the required dimensions and non-interlaced 8-bit RGBA PNG format.
 		License: Save LICENSE.txt as valid UTF-8 under 64 KiB, or omit it because a license file is optional.
-		Creator: Restore the required template filenames and folders, save the PNG files, then click Refresh & Use again.
+		Creator: Restore the required project files, save the PNGs, and retry with the project's Use Skin icon.
 		Repository: Confirm that the skin still exists in the library and import again; retain the error code if it persists.
 		Unknown: Retain the error code and detail when reporting the problem; do not bypass validation by deleting required files.
 	}

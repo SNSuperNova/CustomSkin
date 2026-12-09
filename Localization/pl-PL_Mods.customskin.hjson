@@ -90,19 +90,65 @@ Network: {
 }
 
 UI: {
-	ManagerTitle: Menedżer CustomSkin
+	Browser: {
+		Library: Biblioteka skórek
+		Projects: Projekty skórek
+		Close: Zamknij okno
+		CloseDetails: Zamknij szczegóły
+		CharacterScope: Postać: {0}
+		SkinCount: Skórki: {0}
+		ProjectCount: Projekty: {0}
+		ImportAndUse: Importuj i użyj skórki
+		SkinTrash: Kosz skórek
+		OriginalAppearance: Oryginalny wygląd
+		SelectedDisabled: Wybrana · Wyłączona
+		NeedsAccessory: Wybrana · Pokaż akcesorium rdzenia, aby włączyć
+		Using: W użyciu
+		MySkins: Moje skórki
+		NoSkin: Bez własnej skórki
+		SavedPerCharacter: Zapisana z tą postacią
+		Author: Autor: {0}
+		TrashPreviewHint: Przeglądanie kosza nie zmienia bieżącej skórki.
+		LibraryEmpty: Nie ma jeszcze skórek. Zaimportuj pakiet .cskin lub utwórz własną skórkę.
+		Details: Szczegóły
+		MoveToTrash: Przenieś do kosza
+		SkinDetailsBody:
+			'''
+			Skórka: {0}
+			Autor: {1}
+			Wersja: {2}
+			Hash: {3}
+			'''
+		MyProjects: Moje projekty
+		ProjectPreview: Podgląd projektu
+		NoProject: Nie wybrano projektu
+		ProjectDraft: Szkic
+		ProjectReady: W bibliotece skórek
+		ProjectApplied: Obecnie wybrany
+		ProjectNeedsRepair: Wymaga naprawy
+		NewProject: Nowy projekt
+		EditProject: Edytuj projekt
+		UseProject: Użyj skórki (dodaje lub aktualizuje bibliotekę)
+		OpenProjectDirectory: Otwórz folder projektu
+		OpenProjectTrash: Otwórz kosz projektów
+		EmptyProjects: Nie ma jeszcze projektów. Utwórz nowy projekt, aby zacząć rysować.
+		ProjectCreated: Utworzono projekt: {0}
+		ProjectTrashOpened: Otwarto kosz projektów: {0}
+	}
+
+	ManagerTitle: Biblioteka skórek
 	ImportInbox: Importuj skrzynkę odbiorczą
 	// ImportSkin: Import Skin
 	// ImportSkinDialogTitle: Select a shared .cskin package
-	// ImportSkinHint: Click Import Skin to select a shared .cskin file directly. A successfully imported skin is selected immediately.
+	ImportSkinHint: Wybierz udostępniony plik .cskin za pomocą ikony importu. Po pomyślnym imporcie zostanie wybrany dla tej postaci.
 	// ImportedSkin: Imported and selected: {0}
 	// ImportedExistingSkin: This skin is already installed and is now selected: {0}
 	InstallExample: Zainstaluj przykład
-	OpenCreator: Utwórz skórkę
-	CreatorTitle: Kreator CustomSkin
+	OpenCreator: Projekty skórek
+	CreatorTitle: Projekty skórek
 	CreateTemplate: Utwórz szablon
 	OpenProjectFolder: Otwórz folder
-	RefreshAndUse: Odśwież i użyj
+	RefreshAndUse: Użyj skórki
 	ExportPackage: Eksportuj pakiet
 	DeleteProject: Usuń projekt
 	OpenPixelEditor: Edytor pikseli
@@ -219,7 +265,7 @@ UI: {
 		SelectionCancel: Anuluj zaznaczenie (Esc)
 		SaveProject: Zapisz projekt (Ctrl+S)
 		ReloadProject: Wczytaj projekt ponownie
-		BackToCreator: Wróć do kreatora skórek
+		BackToCreator: Powrót do projektów skórek
 		ImportSequence: Importuj sekwencję
 		LeftShoulder: Lewy bark
 		RightShoulder: Prawy bark
@@ -271,7 +317,7 @@ UI: {
 		NativeSpecial: Domyślne nogi specjalne
 	}
 
-	CreatorHint: Utwórz szablon generuje i otwiera tutaj edytowalny folder: {0}
+	CreatorHint: Utwórz projekt za pomocą „Nowy projekt”. Folder projektów: {0}
 	NoCreatorProjects: Nie ma jeszcze projektów. Kliknij Utwórz szablon; Python ani zewnętrzni agenci nie są wymagani.
 	NoCreatorProjectSelected: Najpierw utwórz lub wybierz projekt skórki.
 	ProjectNotLoaded: Nie zaimportowano
@@ -283,12 +329,12 @@ UI: {
 		Folder: {1}
 		Ostatnia zaimportowana wersja: {2}
 		'''
-	TemplateCreated: Utworzono szablon i otwarto folder: {0}
+	TemplateCreated: Utworzono projekt: {0}
 	TemplateDefaultName: Nowa skórka {0}
 	TemplateDefaultAuthor: Gracz
 	TemplateDefaultDescription: Utworzono za pomocą szablonu CustomSkin w grze.
 	ProjectFolderOpened: Otwarto folder projektu: {0}
-	ProjectRefreshed: Obrazy wczytano ponownie i zastosowano do bieżącej postaci: {0}
+	ProjectRefreshed: Dodano lub zaktualizowano skórkę w bibliotece i wybrano ją dla tej postaci: {0}
 	ProjectExported: Wyeksportowano pakiet do udostępnienia i otwarto folder eksportu: {0}
 	ConfirmDeleteProject: Kliknij Usuń projekt ponownie, aby przenieść „{0}” do możliwego do odzyskania folderu CreatorTrash. Zainstalowana kopia w bibliotece nie zostanie usunięta.
 	ProjectDeleted: Projekt „{0}” przeniesiono do CreatorTrash: {1}. Zainstalowana skórka nadal jest dostępna w menedżerze.
@@ -337,7 +383,7 @@ UI: {
 		Manifest: Popraw wskazane pole manifest.json lub wyeksportuj ponownie ze standardowego projektu autorskiego.
 		Image: Wyeksportuj ponownie wskazany plik w wymaganych wymiarach i nieprzeplatanym 8-bitowym formacie RGBA PNG.
 		License: Zapisz LICENSE.txt jako prawidłowy UTF-8 poniżej 64 KiB albo pomiń go, ponieważ plik licencji jest opcjonalny.
-		Creator: Przywróć wymagane nazwy plików i foldery szablonu, zapisz PNG, a następnie kliknij Odśwież i użyj ponownie.
+		Creator: Przywróć wymagane pliki projektu, zapisz PNG i spróbuj ponownie, używając ikony „Użyj skórki” przy projekcie.
 		Repository: Potwierdź, że skórka nadal istnieje w bibliotece, i zaimportuj ją ponownie; zachowaj kod, jeśli błąd się powtarza.
 		Unknown: Zachowaj kod i szczegóły przy zgłaszaniu problemu; nie omijaj weryfikacji przez usuwanie wymaganych plików.
 	}

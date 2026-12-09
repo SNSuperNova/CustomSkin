@@ -22,6 +22,8 @@
 		<Compile Include="..\..\Common\Skins\SkinEditorSettings.cs" Link="SkinEditorSettings.cs" />
 		<Compile Include="..\..\Common\Skins\SkinEditorPartLayout.cs" Link="SkinEditorPartLayout.cs" />
 		<Compile Include="..\..\Common\Skins\SkinEditorPreviewMotion.cs" Link="SkinEditorPreviewMotion.cs" />
+		<Compile Include="..\..\Common\Skins\SkinBrowserLayout.cs" Link="SkinBrowserLayout.cs" />
+		<Compile Include="..\..\Common\Skins\SkinPreviewCachePolicy.cs" Link="SkinPreviewCachePolicy.cs" />
 		<Compile Include="..\..\Common\Networking\ChunkTransfer.cs" Link="ChunkTransfer.cs" />
 		<Compile Include="..\..\Common\Networking\SkinNetworkResource.cs" Link="SkinNetworkResource.cs" />
 		<Compile Include="..\..\Common\Networking\RemoteSkinPrivacyPolicy.cs" Link="RemoteSkinPrivacyPolicy.cs" />

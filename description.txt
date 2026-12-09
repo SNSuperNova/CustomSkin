@@ -2,7 +2,7 @@
 
 作者：疾风（Hayate）
 
-本次更新：优化皮肤画板 UI，新增一键填充、直线、矩形和椭圆工具。
+本次更新：优化皮肤库与创作工程 UI，修复选择标记异常并改用对号；工程展示模型待机缩略图，动作预览最高支持 32 倍放大。
 
 面向 tModLoader 的原版比例人形外观模组。支持导入、制作和使用自定义皮肤，替换头部、躯干、前后手臂与腿部，同时沿用原版动画和武器绘制框架。
 
@@ -22,11 +22,11 @@
 
 [c/65D6A6:如何使用]
 
-- 进入世界后按 [c/F3C969:K] 打开皮肤管理器；快捷键可在按键设置中修改
+- 进入世界后按 [c/F3C969:K] 打开皮肤库；快捷键可在按键设置中修改
 - 也可以输入 [c/70B8FF:/cskin]
 - 联机皮肤未显示或同步异常时，输入 [c/FFB347:/cskinreload]
-- “导入皮肤”用于选择他人分享的 .cskin 文件
-- “制作皮肤”用于创建模板、打开画板、保存工程和导出分享包
+- 点击导入图标选择他人分享的 .cskin 文件，成功后直接使用
+- 在“创作工程”页签新建工程；每个工程末尾提供编辑、使用、导出、打开目录和删除图标
 
 [c/65D6A6:序列帧导入]
 
@@ -55,7 +55,7 @@ QQ 讨论群：[c/F3C969:1071097083]
 
 Author: Hayate
 
-Latest update: Improved the pixel editor UI and added flood fill, line, rectangle, and ellipse tools.
+Latest update: Refined the Skin Library and Skin Projects UI, fixed selection rendering with checkmarks, added idle-model project thumbnails, and increased action-preview zoom to 32x.
 
 A native-scale humanoid appearance mod for tModLoader. Import, create, and use custom skins for the head, torso, front and back arms, and legs while retaining Terraria's native animation and weapon-drawing framework.
 
@@ -78,8 +78,8 @@ Players with CustomSkin installed and enabled can see one another's active skins
 - Press [c/F3C969:K] in a world; the hotkey can be changed in keybind settings
 - You can also enter [c/70B8FF:/cskin]
 - If remote skins are missing or out of sync, enter [c/FFB347:/cskinreload]
-- “Import Skin” opens a shared .cskin package
-- “Create Skin” creates templates, opens the editor, saves projects, and exports packages
+- The import icon opens and applies a shared .cskin package
+- The Skin Projects tab provides creation, editing, use, export, folder, and delete actions
 
 [c/65D6A6:Sequence] Import
 

@@ -97,6 +97,10 @@ try
 		("import error display sanitization", TestImportErrorDisplaySanitization),
 		("Chinese/English localization key and placeholder parity", TestLocalizationParity),
 		("editor workspace localization and tool coverage in all nine languages", TestEditorWorkspaceLocalization),
+		("browser localization and production key coverage in all nine languages", TestSkinBrowserLocalization),
+		("UI icon manifest and browser runtime assets are complete", TestSkinBrowserIconAssets),
+		("known localization leaves accept safe normalized values and reject syntax hazards", TestKnownLocalizationLeaf),
+		("known browser multiline leaves preserve content and reject unterminated values", TestKnownBrowserMultilineLeaves),
 		("localization unquoted value syntax guard", TestLocalizationUnquotedValueSyntax),
 		("composite body atlas registration contract", TestCompositeBodyAtlasRegistration),
 		("creator project deterministic export", TestCreatorProjectDeterministicExport),
@@ -114,9 +118,15 @@ try
 		("editor viewport clipping and negative floor", TestEditorViewportClipping),
 		("editor workspace responsive layout and minimum canvas", TestEditorWorkspaceLayout),
 		("editor workspace invalid sizing fallback", TestEditorWorkspaceInvalidSizing),
+		("browser preview cache LRU capacity and lifecycle", TestSkinPreviewCachePolicy),
+		("browser preview cache randomized reference ordering", TestSkinPreviewCacheRandomized),
+		("browser preview cache rejects invalid capacity and null keys", TestSkinPreviewCacheInvalid),
+		("browser responsive preview and list bounds", TestSkinBrowserLayout),
+		("browser all row actions visible and disjoint", TestSkinBrowserRowLayout),
 		("editor legacy numeric tool and part settings remain compatible", TestEditorLegacyNumericSettings),
 		("editor legacy saved layout resets to compact corners", TestEditorLegacyLayoutMigration),
 		("editor current layout round trip preserves custom resizing", TestEditorCurrentLayoutPersistence),
+		("editor action preview zoom extended range and persistence", TestEditorPreviewZoomRange),
 		("editor layout migration preserves authoring preferences", TestEditorLayoutMigrationPreservesPreferences),
 		("editor part selector complete anatomical layout and single shoe", TestEditorPartLayout),
 		("editor part selector mirrored part binding", TestEditorPartLayoutMirror),
@@ -472,11 +482,11 @@ void TestEditorWorkspaceLocalization()
 		{
 			if (string.IsNullOrWhiteSpace(line)) continue;
 			var entry = System.Text.RegularExpressions.Regex.Match(line,
-				"^\\s*([A-Za-z][A-Za-z0-9]*):\\s*(\"(?:[^\"\\\\]|\\\\.)*\")\\s*$");
+				@"^\s*([A-Za-z][A-Za-z0-9]*):\s*(.*?)\s*$");
 			if (!entry.Success)
-				throw new InvalidOperationException($"{locale}: workspace values must be active, JSON-quoted strings: {line.Trim()}");
+				throw new InvalidOperationException($"{locale}: workspace values must be active single-line leaves: {line.Trim()}");
 			string key = entry.Groups[1].Value;
-			string? value = JsonSerializer.Deserialize<string>(entry.Groups[2].Value);
+			string value = ReadKnownLocalizationLeaf(entry.Groups[2].Value);
 			if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(key, value))
 				throw new InvalidOperationException($"{locale}: empty or duplicate workspace key {key}.");
 		}
@@ -517,6 +527,212 @@ void TestEditorWorkspaceLocalization()
 		if (end < 0)
 			throw new InvalidOperationException($"{locale}: UI.{name} is not closed.");
 		return lines[start..end];
+	}
+}
+
+void TestSkinBrowserLocalization()
+{
+	string[] locales = { "en-US", "zh-Hans", "de-DE", "it-IT", "fr-FR", "es-ES", "ru-RU", "pt-BR", "pl-PL" };
+	string[] expectedKeys =
+	{
+		"Library", "Projects", "Close", "CloseDetails", "CharacterScope", "SkinCount", "ProjectCount", "ImportAndUse",
+		"SkinTrash", "OriginalAppearance", "SelectedDisabled", "NeedsAccessory", "Using", "MySkins", "NoSkin",
+		"SavedPerCharacter", "Author", "TrashPreviewHint", "LibraryEmpty", "Details", "MoveToTrash", "SkinDetailsBody",
+		"MyProjects", "ProjectPreview", "NoProject", "ProjectDraft", "ProjectReady", "ProjectApplied", "ProjectNeedsRepair",
+		"NewProject", "EditProject", "UseProject", "OpenProjectDirectory", "OpenProjectTrash", "EmptyProjects",
+		"ProjectCreated", "ProjectTrashOpened"
+	};
+	Dictionary<string, string>? baseline = null;
+	foreach (string locale in locales)
+	{
+		string[] lines = File.ReadAllLines(Path.Combine(root, "Localization", locale + "_Mods.customskin.hjson"), Encoding.UTF8);
+		int[] starts = Enumerable.Range(0, lines.Length)
+			.Where(index => System.Text.RegularExpressions.Regex.IsMatch(lines[index], @"^\tBrowser:\s*\{\s*$")).ToArray();
+		if (starts.Length != 1)
+			throw new InvalidOperationException($"{locale}: expected one active UI.Browser localization block.");
+		int start = starts[0] + 1;
+		int end = Array.FindIndex(lines, start, line => System.Text.RegularExpressions.Regex.IsMatch(line, @"^\t\}\s*$"));
+		if (end < 0)
+			throw new InvalidOperationException($"{locale}: UI.Browser is not closed.");
+		Dictionary<string, string> values = ReadKnownBrowserLeaves(lines[start..end], locale);
+		if (!values.Keys.OrderBy(key => key, StringComparer.Ordinal).SequenceEqual(expectedKeys.OrderBy(key => key, StringComparer.Ordinal)))
+			throw new InvalidOperationException($"{locale}: expected all 37 browser keys, without missing or extra entries.");
+		baseline ??= values;
+		foreach (string key in expectedKeys)
+		{
+			string[] actual = System.Text.RegularExpressions.Regex.Matches(values[key], @"\{\d+\}")
+				.Cast<System.Text.RegularExpressions.Match>().Select(match => match.Value).OrderBy(value => value, StringComparer.Ordinal).ToArray();
+			string[] expected = System.Text.RegularExpressions.Regex.Matches(baseline[key], @"\{\d+\}")
+				.Cast<System.Text.RegularExpressions.Match>().Select(match => match.Value).OrderBy(value => value, StringComparer.Ordinal).ToArray();
+			if (!actual.SequenceEqual(expected, StringComparer.Ordinal))
+				throw new InvalidOperationException($"{locale}: browser placeholder mismatch in {key}.");
+			int count = actual.Length == 0 ? 0 : actual.Max(value => int.Parse(value[1..^1], System.Globalization.CultureInfo.InvariantCulture)) + 1;
+			_ = string.Format(System.Globalization.CultureInfo.InvariantCulture, values[key], new object[count]);
+		}
+	}
+	foreach (string sourceFile in new[] { "SkinBrowserUI.cs", "SkinManagerUI.cs", "SkinCreatorUI.cs" })
+	{
+		string source = File.ReadAllText(Path.Combine(root, "Common", "UI", sourceFile), Encoding.UTF8);
+		foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(source, "\\bText\\(\\s*\"([A-Za-z][A-Za-z0-9]*)\""))
+		{
+			if (!expectedKeys.Contains(match.Groups[1].Value, StringComparer.Ordinal))
+				throw new InvalidOperationException($"{sourceFile}: production browser key {match.Groups[1].Value} is not covered by every locale.");
+		}
+	}
+}
+
+Dictionary<string, string> ReadKnownBrowserLeaves(IReadOnlyList<string> lines, string locale)
+{
+	// Only the known flat UI.Browser block is read here. tML may normalize its
+	// quoted newline strings into triple-quoted text; the actual HJSON parser
+	// remains responsible for validating the complete production files.
+	Dictionary<string, string> values = new(StringComparer.Ordinal);
+	for (int index = 0; index < lines.Count; index++)
+	{
+		string line = lines[index];
+		if (string.IsNullOrWhiteSpace(line)) continue;
+		var entry = System.Text.RegularExpressions.Regex.Match(line,
+			@"^\s*([A-Za-z][A-Za-z0-9]*):\s*(.*?)\s*$");
+		if (!entry.Success)
+			throw new FormatException($"{locale}: expected an active browser string leaf: {line.Trim()}");
+		string key = entry.Groups[1].Value;
+		string source = entry.Groups[2].Value;
+		if (source.Length == 0)
+		{
+			do { index++; } while (index < lines.Count && string.IsNullOrWhiteSpace(lines[index]));
+			if (index >= lines.Count || lines[index].Trim() != "'''")
+				throw new FormatException($"{locale}: browser leaf {key} has no value or multiline opener.");
+			source = "'''";
+		}
+		string value;
+		if (source == "'''")
+		{
+			List<string> content = new();
+			bool closed = false;
+			string indentation = string.Empty;
+			while (++index < lines.Count)
+			{
+				if (lines[index].Trim() == "'''")
+				{
+					closed = true;
+					indentation = lines[index][..(lines[index].Length - lines[index].TrimStart().Length)];
+					break;
+				}
+				content.Add(lines[index]);
+			}
+			if (!closed)
+				throw new FormatException($"{locale}: browser multiline leaf {key} is not closed.");
+			value = string.Join("\n", content.Select(part => part.StartsWith(indentation, StringComparison.Ordinal)
+				? part[indentation.Length..] : part));
+		}
+		else value = ReadKnownLocalizationLeaf(source);
+		if (string.IsNullOrWhiteSpace(value) || !values.TryAdd(key, value))
+			throw new FormatException($"{locale}: empty or duplicate browser key {key}.");
+	}
+	return values;
+}
+
+void TestKnownBrowserMultilineLeaves()
+{
+	Dictionary<string, string> normalized = ReadKnownBrowserLeaves(new[]
+	{
+		"\t\tLibrary: Skin Library",
+		"\t\tSkinDetailsBody:", "\t\t\t'''", "\t\t\tSkin: {0}", "\t\t\tAuthor: {1}",
+		"\t\t\t", "\t\t\t  Extra indent", "\t\t\t'''", "\t\tClose: \"Close\""
+	}, "fixture");
+	if (normalized.Count != 3 || normalized["Library"] != "Skin Library" || normalized["Close"] != "Close" ||
+		normalized["SkinDetailsBody"] != "Skin: {0}\nAuthor: {1}\n\n  Extra indent")
+		throw new InvalidOperationException("Normalized browser multiline text lost placeholders, line breaks, or intentional indentation.");
+	Dictionary<string, string> inlineOpening = ReadKnownBrowserLeaves(new[] { "Body: '''", "  文本 {0}", "  '''" }, "fixture");
+	if (inlineOpening["Body"] != "文本 {0}")
+		throw new InvalidOperationException("An inline browser multiline opener changed the visible value.");
+	foreach (string[] invalid in new[]
+	{
+		new[] { "Body:", "  '''", "  Missing closing {0}" },
+		new[] { "Body: '''", "Missing closing {0}" },
+		new[] { "Body:", "  Not a triple-quoted opener" }
+	})
+	{
+		bool rejected = false;
+		try { _ = ReadKnownBrowserLeaves(invalid, "fixture"); }
+		catch (FormatException) { rejected = true; }
+		if (!rejected) throw new InvalidOperationException("An unterminated or missing browser multiline value was accepted.");
+	}
+}
+
+void TestSkinBrowserIconAssets()
+{
+	string directory = Path.GetFullPath(Path.Combine(root, "Assets", "UI", "Icons")) + Path.DirectorySeparatorChar;
+	using JsonDocument manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(root, "ThirdPartyNotices", "Icons", "manifest.json")));
+	HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+	HashSet<string> files = new(StringComparer.OrdinalIgnoreCase);
+	foreach (JsonElement entry in manifest.RootElement.GetProperty("icons").EnumerateArray())
+	{
+		string name = entry.GetProperty("name").GetString() ?? string.Empty;
+		string file = entry.GetProperty("file").GetString() ?? string.Empty;
+		int size = entry.GetProperty("size").GetInt32();
+		if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"^[a-z][a-z0-9-]*$") || !names.Add(name))
+			throw new InvalidOperationException($"Icon manifest contains an invalid or duplicate name: {name}");
+		string path = Path.GetFullPath(Path.Combine(root, file.Replace('/', Path.DirectorySeparatorChar)));
+		if (!path.StartsWith(directory, StringComparison.OrdinalIgnoreCase) ||
+			!string.Equals(Path.GetExtension(path), ".png", StringComparison.OrdinalIgnoreCase) || !files.Add(path) || !File.Exists(path))
+			throw new InvalidOperationException($"Icon manifest file is missing, duplicated or outside the runtime icon directory: {file}");
+		if (size <= 0)
+			throw new InvalidOperationException($"Icon manifest has an invalid size for {name}.");
+		PngInspector.ValidateRgba(File.ReadAllBytes(path), size, size, file);
+	}
+	foreach (string required in new[] { "library", "projects", "import", "folder-plus", "trash", "info", "restore", "folder", "edit", "use", "export", "exit" })
+	{
+		if (!names.Contains(required))
+			throw new InvalidOperationException($"A browser action references an icon absent from the packaged manifest: {required}");
+	}
+}
+
+string ReadKnownLocalizationLeaf(string source)
+{
+	// This is deliberately not a general HJSON parser. The two known flat blocks
+	// contain single-line labels, and tML may remove optional quotes when saving.
+	// Full file syntax remains checked with the installed production HJSON parser.
+	string value = source.Trim();
+	if (value.Length == 0)
+		throw new FormatException("A known localization leaf is empty.");
+	if (value.StartsWith('"'))
+	{
+		string? decoded = JsonSerializer.Deserialize<string>(value);
+		return !string.IsNullOrWhiteSpace(decoded) ? decoded : throw new FormatException("A quoted localization leaf is empty.");
+	}
+	if (value[0] is '[' or '{' or ']' or '}' || value.Contains('"') || value.Contains('\r') || value.Contains('\n'))
+		throw new FormatException("A localization value with leading structure syntax or ASCII quotes must be JSON-quoted.");
+	return value;
+}
+
+void TestKnownLocalizationLeaf()
+{
+	foreach ((string source, string expected) in new[]
+	{
+		("Outline", "Outline"),
+		("描边", "描边"),
+		("  Wybór koloru  ", "Wybór koloru"),
+		("Plain {0} text", "Plain {0} text"),
+		("\"{0} skins\"", "{0} skins"),
+		("\"[c/70DCD8:滚轮] 缩放\"", "[c/70DCD8:滚轮] 缩放"),
+		("\"Skin: {0}\\nAuthor: {1}\"", "Skin: {0}\nAuthor: {1}")
+	})
+	{
+		if (ReadKnownLocalizationLeaf(source) != expected)
+			throw new InvalidOperationException("A safe normalized localization leaf changed its visible content.");
+	}
+	foreach (string unsafeValue in new[]
+	{
+		"", "   ", "\"\"", "{0} skins", "[c/70DCD8:Wheel] Zoom", "[]", "{}",
+		"Plain \"quoted\" value", "\"unterminated", "\"valid\" trailing", "\"bad\\qescape\"", "plain\nmultiline"
+	})
+	{
+		bool rejected = false;
+		try { _ = ReadKnownLocalizationLeaf(unsafeValue); }
+		catch (Exception exception) when (exception is FormatException or JsonException) { rejected = true; }
+		if (!rejected)
+			throw new InvalidOperationException($"An unsafe known localization leaf was accepted: {unsafeValue}");
 	}
 }
 
@@ -1160,6 +1376,139 @@ void TestEditorViewportClipping()
 		throw new InvalidOperationException("Canvas hit test ignored viewport clipping.");
 }
 
+void TestSkinPreviewCachePolicy()
+{
+	SkinPreviewCachePolicy policy = new(24);
+	for (int index = 0; index < 24; index++)
+	{
+		if (policy.Touch(index.ToString(System.Globalization.CultureInfo.InvariantCulture)) != null || policy.Count != index + 1)
+			throw new InvalidOperationException("The preview cache evicted an entry before reaching its 24-texture limit.");
+	}
+	if (policy.Touch("0") != null || policy.Count != 24 || policy.Touch("24") != "1" || policy.Count != 24)
+		throw new InvalidOperationException("The preview cache did not refresh an existing hit before LRU eviction.");
+	if (policy.Touch("0") != null || policy.Count != 24)
+		throw new InvalidOperationException("Repeated hits grew the preview cache or retired the most recent texture.");
+	policy.Remove("5"); policy.Remove("5"); policy.Remove("not-present");
+	if (policy.Count != 23 || policy.Touch("new") != null || policy.Count != 24)
+		throw new InvalidOperationException("Removing a cached preview did not release exactly one cache slot.");
+	policy.Clear();
+	if (policy.Count != 0 || policy.Touch("after-clear") != null || policy.Count != 1)
+		throw new InvalidOperationException("Clearing previews did not reset both the entries and their eviction order.");
+	SkinPreviewCachePolicy single = new(1);
+	if (single.Touch("a") != null || single.Touch("a") != null || single.Touch("b") != "a" || single.Count != 1)
+		throw new InvalidOperationException("Single-slot preview cache violated hit or eviction behavior.");
+}
+
+void TestSkinPreviewCacheRandomized()
+{
+	const int capacity = 24;
+	SkinPreviewCachePolicy policy = new(capacity);
+	List<string> reference = new();
+	Random random = new(24056);
+	for (int index = 0; index < 1000; index++)
+	{
+		string key = "skin-" + random.Next(60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+		string? expectedRetired = null;
+		if (!reference.Remove(key) && reference.Count == capacity)
+		{
+			expectedRetired = reference[0]; reference.RemoveAt(0);
+		}
+		reference.Add(key);
+		string? actualRetired = policy.Touch(key);
+		if (actualRetired != expectedRetired || policy.Count != reference.Count || policy.Count > capacity)
+			throw new InvalidOperationException($"Preview cache differs from the reference LRU after touch {index}.");
+		if (index % 19 == 0)
+		{
+			string removed = "skin-" + random.Next(60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+			policy.Remove(removed); reference.Remove(removed);
+		}
+		if (index % 163 == 0) { policy.Clear(); reference.Clear(); }
+		if (policy.Count != reference.Count)
+			throw new InvalidOperationException("Preview removal or clearing left stale eviction nodes.");
+	}
+}
+
+void TestSkinPreviewCacheInvalid()
+{
+	foreach (int capacity in new[] { 0, -1, int.MinValue })
+	{
+		bool rejected = false;
+		try { _ = new SkinPreviewCachePolicy(capacity); }
+		catch (ArgumentOutOfRangeException) { rejected = true; }
+		if (!rejected) throw new InvalidOperationException("The preview cache accepted an invalid capacity.");
+	}
+	bool nullRejected = false;
+	try { _ = new SkinPreviewCachePolicy(24).Touch(null!); }
+	catch (ArgumentNullException) { nullRejected = true; }
+	if (!nullRejected) throw new InvalidOperationException("A null preview key was accepted.");
+}
+
+void TestSkinBrowserLayout()
+{
+	foreach (float width in new[] { 0f, 1f, 100f, 319f, 320f, 540f, 619f, 620f, 640f, 819f, 820f, 960f, 1240f, 1920f })
+		foreach (float height in new[] { 0f, 1f, 50f, 120f, 200f, 480f, 720f, 1080f })
+		{
+			SkinBrowserLayoutResult layout = SkinBrowserLayout.Calculate(width, height);
+			float[] values = { layout.HeaderHeight, layout.FooterHeight, layout.PreviewX, layout.PreviewY, layout.PreviewWidth,
+				layout.PreviewHeight, layout.ListX, layout.ListY, layout.ListWidth, layout.ListHeight };
+			if (values.Any(value => !float.IsFinite(value) || value < 0) ||
+				layout.HeaderHeight > height || layout.FooterHeight > height ||
+				layout.PreviewX + layout.PreviewWidth > width + 0.001f || layout.ListX + layout.ListWidth > width + 0.001f ||
+				layout.PreviewY + layout.PreviewHeight > height + 0.001f || layout.ListY + layout.ListHeight > height + 0.001f)
+				throw new InvalidOperationException($"Browser geometry escapes its {width}x{height} available bounds.");
+			if (width == 0 || height == 0)
+			{
+				if (layout != default) throw new InvalidOperationException("Empty browser dimensions produced nonempty geometry.");
+				continue;
+			}
+			if (layout.Stacked != (width < 620))
+				throw new InvalidOperationException("Narrow browser windows did not switch to a stacked preview and list.");
+			if (layout.PreviewHeight > 0 && layout.ListHeight > 0 &&
+				(layout.Stacked ? layout.PreviewY + layout.PreviewHeight > layout.ListY + 0.001f
+					: layout.PreviewX + layout.PreviewWidth > layout.ListX + 0.001f))
+				throw new InvalidOperationException("Browser preview and list overlap.");
+		}
+	foreach (float invalid in new[] { -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+	{
+		if (SkinBrowserLayout.Calculate(invalid, 720) != default || SkinBrowserLayout.Calculate(1240, invalid) != default)
+			throw new InvalidOperationException("Invalid browser dimensions did not resolve to bounded empty geometry.");
+	}
+}
+
+void TestSkinBrowserRowLayout()
+{
+	foreach (float width in new[] { 0f, 1f, 15f, 24f, 60f, 160f, 200f, 280f, 394f, 400f, 424f, 620f, 980f })
+		foreach (int requestedActions in new[] { -1, 0, 1, 2, 5, 8, 9 })
+			foreach (bool radio in new[] { false, true })
+			{
+				SkinBrowserRowLayoutResult row = SkinBrowserLayout.Row(width, requestedActions, radio);
+				int actions = Math.Clamp(requestedActions, 0, 8);
+				float[] values = { row.Height, row.RadioX, row.ThumbnailX, row.TextX, row.TextWidth, row.ActionsX,
+					row.ActionsY, row.ActionSize, row.ActionGap };
+				if (values.Any(value => !float.IsFinite(value) || value < 0) || row.TextX + row.TextWidth > width + 0.001f)
+					throw new InvalidOperationException("Browser row labels have invalid or overflowing bounds.");
+				float previousRight = -1;
+				for (int index = 0; index < actions; index++)
+				{
+					float left = row.ActionsX + index * (row.ActionSize + row.ActionGap), right = left + row.ActionSize;
+					if (left < previousRight - 0.001f || right > width + 0.001f || row.ActionsY + row.ActionSize > row.Height + 0.001f)
+						throw new InvalidOperationException($"Browser action {index + 1}/{actions} overlaps or is hidden at {width}px.");
+					previousRight = right;
+				}
+				if (actions > 0 && row.TextWidth > 0 && !row.Wrapped && row.TextX + row.TextWidth > row.ActionsX - 4 + 0.001f)
+					throw new InvalidOperationException("Browser action icons overlap their row's title.");
+				if (actions > 0 && row.Wrapped && row.ActionsY < 64)
+					throw new InvalidOperationException("Wrapped action icons did not move beneath the row text.");
+			}
+	foreach (float width in new[] { 320f, 540f, 620f, 800f, 960f, 1240f, 1920f })
+	{
+		SkinBrowserLayoutResult page = SkinBrowserLayout.Calculate(width, 720);
+		SkinBrowserRowLayoutResult row = SkinBrowserLayout.Row(page.ListWidth, 5, radio: false);
+		if (row.ActionSize < 32 || row.ActionsX + 5 * row.ActionSize + 4 * row.ActionGap > page.ListWidth + 0.001f)
+			throw new InvalidOperationException("A supported browser viewport hides or shrinks one of the five project actions.");
+	}
+}
+
 void TestEditorWorkspaceLayout()
 {
 	foreach (float width in new[] { 0f, 1f, 80f, 200f, 299f, 300f, 420f, 640f, 960f, 1280f, 1920f, 3440f })
@@ -1279,6 +1628,39 @@ void TestEditorCurrentLayoutPersistence()
 	loaded.UpgradeLayout();
 	if (JsonSerializer.Serialize(loaded, options) != saved)
 		throw new InvalidOperationException("Current saved layout customization was reset by an already-applied migration.");
+}
+
+void TestEditorPreviewZoomRange()
+{
+	SkinEditorSettings settings = SkinEditorSettings.CreateDefault();
+	settings.PreviewScale = 6;
+	settings.AdjustPreviewScale(120);
+	if (settings.PreviewScale != 6.5f)
+		throw new InvalidOperationException("Action preview zoom cannot exceed its former 6x cap.");
+	for (int index = 0; index < 200; index++) settings.AdjustPreviewScale(1);
+	if (settings.PreviewScale != 32)
+		throw new InvalidOperationException("Action preview zoom did not stop at the new 32x cap.");
+	settings.AdjustPreviewScale(0);
+	if (settings.PreviewScale != 32)
+		throw new InvalidOperationException("No wheel movement changed preview zoom.");
+	for (int index = 0; index < 200; index++) settings.AdjustPreviewScale(-120);
+	if (settings.PreviewScale != 1)
+		throw new InvalidOperationException("Action preview lost its existing 1x minimum.");
+	foreach (float value in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+		if (SkinEditorSettings.ClampPreviewScale(value) != 2)
+			throw new InvalidOperationException("Invalid action preview zoom did not use the default.");
+	if (SkinEditorSettings.ClampPreviewScale(-10) != 1 || SkinEditorSettings.ClampPreviewScale(200) != 32)
+		throw new InvalidOperationException("Saved action preview zoom is not bounded to the supported range.");
+	JsonSerializerOptions options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+	foreach (float scale in new[] { 6.5f, 16f, 32f })
+	{
+		settings.PreviewScale = scale;
+		SkinEditorSettings loaded = JsonSerializer.Deserialize<SkinEditorSettings>(JsonSerializer.Serialize(settings, options), options)!;
+		loaded.UpgradeLayout();
+		loaded.PreviewScale = SkinEditorSettings.ClampPreviewScale(loaded.PreviewScale);
+		if (loaded.PreviewScale != scale)
+			throw new InvalidOperationException("Extended preview zoom was reset when reopening a saved project.");
+	}
 }
 
 void TestEditorLayoutMigrationPreservesPreferences()

@@ -72,10 +72,10 @@ Configs: {
 	}
 }
 
-Keybinds.OpenSkinManager.DisplayName: 打开皮肤管理器
+Keybinds.OpenSkinManager.DisplayName: 打开皮肤库
 
 Commands: {
-	Description: 打开 CustomSkin 管理器，或重新同步联机皮肤。
+	Description: 打开 CustomSkin 皮肤库，或重新同步联机皮肤。
 	Usage: 用法：/cskin 或 /cskinreload
 }
 
@@ -90,19 +90,65 @@ Network: {
 }
 
 UI: {
-	ManagerTitle: CustomSkin 皮肤管理器
+	Browser: {
+		Library: 皮肤库
+		Projects: 创作工程
+		Close: 关闭窗口
+		CloseDetails: 关闭详情
+		CharacterScope: 当前角色：{0}
+		SkinCount: "{0} 款"
+		ProjectCount: "{0} 个"
+		ImportAndUse: 导入并使用皮肤
+		SkinTrash: 皮肤回收站
+		OriginalAppearance: 角色原有外观
+		SelectedDisabled: 已选择 · 未启用
+		NeedsAccessory: 已选择 · 需显示核心饰品
+		Using: 使用中
+		MySkins: 我的皮肤
+		NoSkin: 不使用皮肤
+		SavedPerCharacter: 随当前角色保存
+		Author: 作者：{0}
+		TrashPreviewHint: 查看回收站不会改变当前皮肤。
+		LibraryEmpty: 还没有皮肤。可以导入 .cskin 文件，或创建自己的皮肤。
+		Details: 详情
+		MoveToTrash: 移入回收站
+		SkinDetailsBody:
+			'''
+			皮肤：{0}
+			作者：{1}
+			版本：{2}
+			哈希：{3}
+			'''
+		MyProjects: 我的工程
+		ProjectPreview: 工程预览
+		NoProject: 未选择工程
+		ProjectDraft: 草稿
+		ProjectReady: 已加入皮肤库
+		ProjectApplied: 当前选用
+		ProjectNeedsRepair: 需要修复
+		NewProject: 新建工程
+		EditProject: 编辑工程
+		UseProject: 使用皮肤（自动加入或更新皮肤库）
+		OpenProjectDirectory: 打开工程目录
+		OpenProjectTrash: 打开工程回收站目录
+		EmptyProjects: 还没有工程，点击新建即可开始创作。
+		ProjectCreated: 已新建工程：{0}
+		ProjectTrashOpened: 已打开工程回收站目录：{0}
+	}
+
+	ManagerTitle: CustomSkin 皮肤库
 	ImportInbox: 导入收件箱
 	ImportSkin: 导入皮肤
 	ImportSkinDialogTitle: 选择共享的 .cskin 皮肤包
-	ImportSkinHint: 点击“导入皮肤”可直接选择他人共享的 .cskin 文件；导入成功后会立即选择该皮肤。
+	ImportSkinHint: 点击导入图标选择共享的 .cskin 文件；导入成功后会为当前角色选用该皮肤。
 	ImportedSkin: 已导入并选择皮肤：{0}
 	ImportedExistingSkin: 该皮肤已在本地，现已选择：{0}
 	InstallExample: 安装内置示例
-	OpenCreator: 制作皮肤
-	CreatorTitle: CustomSkin 皮肤制作
+	OpenCreator: 创作工程
+	CreatorTitle: CustomSkin 创作工程
 	CreateTemplate: 创建模板
 	OpenProjectFolder: 打开目录
-	RefreshAndUse: 刷新并使用
+	RefreshAndUse: 使用皮肤
 	ExportPackage: 导出分享包
 	DeleteProject: 删除工程
 	OpenPixelEditor: 游戏内画板
@@ -219,7 +265,7 @@ UI: {
 		SelectionCancel: 取消选区（Esc）
 		SaveProject: 保存工程（Ctrl+S）
 		ReloadProject: 重新读取工程
-		BackToCreator: 返回皮肤制作
+		BackToCreator: 返回创作工程
 		ImportSequence: 导入序列帧
 		LeftShoulder: 左肩
 		RightShoulder: 右肩
@@ -271,7 +317,7 @@ UI: {
 		NativeSpecial: 特殊/兼容腿
 	}
 
-	CreatorHint: 点击“创建模板”会生成并打开可编辑目录：{0}
+	CreatorHint: 点击“新建工程”开始创作。工程目录：{0}
 	NoCreatorProjects: 还没有制作工程。点击“创建模板”即可开始，不需要安装 Python 或其他工具。
 	NoCreatorProjectSelected: 请先创建或选择一个皮肤制作工程。
 	ProjectNotLoaded: 尚未导入
@@ -283,12 +329,12 @@ UI: {
 		目录：{1}
 		最近导入：{2}
 		'''
-	TemplateCreated: 已创建模板并打开目录：{0}
+	TemplateCreated: 已创建工程：{0}
 	TemplateDefaultName: 新皮肤 {0}
 	TemplateDefaultAuthor: 玩家
 	TemplateDefaultDescription: 使用 CustomSkin 游戏内模板创建。
 	ProjectFolderOpened: 已打开制作目录：{0}
-	ProjectRefreshed: 已重新读取图片并应用到当前角色：{0}
+	ProjectRefreshed: 已加入或更新皮肤库，并为当前角色选用：{0}
 	ProjectExported: 已导出分享包并打开导出目录：{0}
 	ConfirmDeleteProject: 再次点击“删除工程”，将“{0}”移动到可恢复的制作工程垃圾桶；已经导入皮肤库的副本不会删除。
 	ProjectDeleted: 已将制作工程“{0}”移动到制作工程垃圾桶：{1}。已经导入的皮肤仍可在皮肤管理器中使用或删除。
@@ -337,7 +383,7 @@ UI: {
 		Manifest: 请修复 manifest.json 中指出的字段，或从标准皮肤工程重新执行 export。
 		Image: 请按详情中的文件路径、像素尺寸和“非交错 8 位 RGBA PNG”要求重新导出图片。
 		License: 请将 LICENSE.txt 保存为有效 UTF-8 文本并控制在 64 KiB 内；许可证文件不是必需项。
-		Creator: 请恢复模板中的必需文件名和目录结构；保存 PNG 后再点击“刷新并使用”。
+		Creator: 请恢复工程必需文件，保存 PNG 后点击该工程的使用图标重试。
 		Repository: 请确认皮肤仍在库中并重新导入；如果持续失败，请保留错误代码反馈。
 		Unknown: 请保留错误代码和详情反馈；不要通过删除文件或关闭校验来绕过错误。
 	}

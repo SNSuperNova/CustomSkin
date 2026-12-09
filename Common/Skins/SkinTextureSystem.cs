@@ -14,14 +14,17 @@ namespace customskin.Common.Skins
 	{
 		private readonly Dictionary<int, TextureSet> remotePlayers = new();
 		private readonly Dictionary<string, TextureSet> characterPreviews = new(StringComparer.Ordinal);
+		private readonly SkinPreviewCachePolicy characterPreviewUsage = new(24);
 		private readonly HashSet<string> failedCharacterPreviews = new(StringComparer.Ordinal);
 		private TextureSet? creatorPreview;
 		private TextureSet? editorPreview;
 		private ulong lastCharacterPreviewLoadTick = ulong.MaxValue;
+		private ulong lastBrowserPreviewLoadTick = ulong.MaxValue;
 
 		public sealed class TextureSet : IDisposable
 		{
 			private bool disposed;
+			internal bool IsDisposed => disposed;
 
 			public required string Hash { get; init; }
 			public required Texture2D Head { get; init; }
@@ -57,7 +60,10 @@ namespace customskin.Common.Skins
 			if (Active?.Hash == hash)
 				return Active;
 			if (characterPreviews.TryGetValue(hash, out TextureSet? preview))
+			{
+				characterPreviewUsage.Touch(hash);
 				return preview;
+			}
 			if (failedCharacterPreviews.Contains(hash) || !ModContent.GetInstance<SkinRepositorySystem>().TryGetSkin(hash, out SkinRecord? skin))
 				return null;
 
@@ -71,6 +77,13 @@ namespace customskin.Common.Skins
 			try
 			{
 				preview = CreateTextureSet(skin!);
+				string? evicted = characterPreviewUsage.Touch(hash);
+				if (evicted != null && characterPreviews.Remove(evicted, out TextureSet? retired))
+				{
+					// A previously drawn thumbnail may still be in the current SpriteBatch.
+					// Retire its textures on the next main-thread update, after that batch.
+					Main.QueueMainThreadAction(retired.Dispose);
+				}
 				characterPreviews.Add(hash, preview);
 				return preview;
 			}
@@ -80,6 +93,21 @@ namespace customskin.Common.Skins
 				Mod.Logger.Warn($"Could not create character-select preview for skin {hash}: {exception.Message}");
 				return null;
 			}
+		}
+
+		/// <summary>
+		/// Creates one independent, UI-owned project preview at most per update.
+		/// Nothing is registered as an active, shared creator, editor or remote skin.
+		/// </summary>
+		internal TextureSet? TryCreateBrowserPreview(Func<NormalizedSkinPackage> loader)
+		{
+			ArgumentNullException.ThrowIfNull(loader);
+			if (Main.dedServ) return null;
+			ulong updateTick = Main.GameUpdateCount;
+			if (lastBrowserPreviewLoadTick == updateTick) return null;
+			lastBrowserPreviewLoadTick = updateTick;
+			NormalizedSkinPackage skin = loader();
+			return CreateTextureSet(skin.Hash, skin.HeadRgba, skin.BodyRgba, skin.LegsRgba);
 		}
 
 		public TextureSet? GetCreatorPreview(string hash)
@@ -213,6 +241,7 @@ namespace customskin.Common.Skins
 
 		public void RemoveCharacterPreview(string hash)
 		{
+			characterPreviewUsage.Remove(hash);
 			failedCharacterPreviews.Remove(hash);
 			if (characterPreviews.Remove(hash, out TextureSet? preview))
 				preview.Dispose();
@@ -223,6 +252,7 @@ namespace customskin.Common.Skins
 			foreach (TextureSet textures in characterPreviews.Values)
 				textures.Dispose();
 			characterPreviews.Clear();
+			characterPreviewUsage.Clear();
 			failedCharacterPreviews.Clear();
 			lastCharacterPreviewLoadTick = ulong.MaxValue;
 		}
@@ -233,6 +263,7 @@ namespace customskin.Common.Skins
 			// disposal is main-thread-only, so defer the complete preview cleanup.
 			Main.QueueMainThreadAction(() =>
 			{
+				lastBrowserPreviewLoadTick = ulong.MaxValue;
 				ClearCharacterPreviews();
 				ClearCreatorPreview();
 				ClearEditorPreview();
@@ -246,6 +277,7 @@ namespace customskin.Common.Skins
 			// QueueMainThreadAction this waits until cleanup has actually completed.
 			Main.RunOnMainThread(() =>
 			{
+				lastBrowserPreviewLoadTick = ulong.MaxValue;
 				ClearActive();
 				ClearRemotePlayers();
 				ClearCharacterPreviews();

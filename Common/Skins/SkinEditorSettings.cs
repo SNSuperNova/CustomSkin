@@ -6,10 +6,23 @@ namespace customskin.Common.Skins
 	{
 		// Missing JSON property identifies legacy projects. New projects are stamped explicitly.
 		public const int CurrentLayoutRevision = 1;
+		public const float MinimumPreviewScale = 1f;
+		public const float MaximumPreviewScale = 32f;
+		public const float DefaultPreviewScale = 2f;
+		public const float PreviewScaleStep = 0.5f;
 		public int LayoutRevision { get; set; }
 
 		public static SkinEditorSettings CreateDefault()
 			=> new() { LayoutRevision = CurrentLayoutRevision };
+
+		public static float ClampPreviewScale(float value)
+			=> float.IsFinite(value) ? System.Math.Clamp(value, MinimumPreviewScale, MaximumPreviewScale) : DefaultPreviewScale;
+
+		public void AdjustPreviewScale(int direction)
+		{
+			if (direction == 0) return;
+			PreviewScale = ClampPreviewScale(ClampPreviewScale(PreviewScale) + System.Math.Sign(direction) * PreviewScaleStep);
+		}
 
 		/// <summary>Reset old workspace layouts once, without changing artwork or drawing preferences.</summary>
 		public void UpgradeLayout()
@@ -17,7 +30,7 @@ namespace customskin.Common.Skins
 			if (LayoutRevision >= CurrentLayoutRevision) return;
 			FramePanelWidth = 180;
 			PreviewX = PreviewY = 1;
-			PreviewWidth = 140; PreviewHeight = 144; PreviewScale = 2;
+			PreviewWidth = 140; PreviewHeight = 144; PreviewScale = DefaultPreviewScale;
 			PreviewMinimized = false;
 			PartWindowX = PartWindowY = 0;
 			PartWindowWidth = 168; PartWindowHeight = 222;
@@ -39,7 +52,7 @@ namespace customskin.Common.Skins
 		public float PreviewY { get; set; } = 1f;
 		public float PreviewWidth { get; set; } = 140f;
 		public float PreviewHeight { get; set; } = 144f;
-		public float PreviewScale { get; set; } = 2f;
+		public float PreviewScale { get; set; } = DefaultPreviewScale;
 		public bool PreviewMinimized { get; set; }
 		public float PartWindowX { get; set; }
 		public float PartWindowY { get; set; }

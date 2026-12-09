@@ -6,204 +6,142 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.GameContent.UI.Elements;
-using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.UI;
 using Terraria.UI;
 
 namespace customskin.Common.UI
 {
-	internal sealed class SkinCreatorUI : UIState
+	internal sealed class SkinCreatorUI : SkinBrowserUI
 	{
-		private UIList projectList = null!;
-		private UIElement previewHost = null!;
-		private UIText detailsText = null!;
-		private UIText statusText = null!;
+		private static string? lastSelectedDirectory;
 		private SkinCreatorProject? selectedProject;
 		private string? pendingDeleteProjectPath;
 
 		private SkinCreatorSystem Creator => ModContent.GetInstance<SkinCreatorSystem>();
+		private SkinRepositorySystem Repository => ModContent.GetInstance<SkinRepositorySystem>();
 
 		public override void OnInitialize()
 		{
-			UIPanel panel = new()
-			{
-				HAlign = 0.5f,
-				VAlign = 0.5f,
-				Width = new StyleDimension(780f, 0f),
-				Height = new StyleDimension(600f, 0f),
-				BackgroundColor = new Color(35, 45, 85, 245)
-			};
-			Append(panel);
-
-			UIText title = new(Language.GetTextValue("Mods.customskin.UI.CreatorTitle"), 1.2f)
-			{
-				HAlign = 0.5f,
-				Top = new StyleDimension(8f, 0f)
-			};
-			panel.Append(title);
-
-			previewHost = new UIElement
-			{
-				Left = new StyleDimension(28f, 0f),
-				Top = new StyleDimension(65f, 0f),
-				Width = new StyleDimension(250f, 0f),
-				Height = new StyleDimension(250f, 0f)
-			};
-			panel.Append(previewHost);
-
-			detailsText = new UIText(string.Empty, 0.75f)
-			{
-				Left = new StyleDimension(18f, 0f),
-				Top = new StyleDimension(325f, 0f),
-				Width = new StyleDimension(285f, 0f),
-				IsWrapped = true,
-				TextOriginX = 0f
-			};
-			panel.Append(detailsText);
-
-			projectList = new UIList
-			{
-				Left = new StyleDimension(320f, 0f),
-				Top = new StyleDimension(58f, 0f),
-				Width = new StyleDimension(400f, 0f),
-				Height = new StyleDimension(365f, 0f),
-				ListPadding = 6f
-			};
-			panel.Append(projectList);
-
-			UIScrollbar scrollbar = new()
-			{
-				Left = new StyleDimension(728f, 0f),
-				Top = new StyleDimension(58f, 0f),
-				Height = new StyleDimension(365f, 0f)
-			};
-			panel.Append(scrollbar);
-			projectList.SetScrollbar(scrollbar);
-
-			UITextPanel<string> createButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.CreateTemplate"), 18f, 490f, 96f);
-			createButton.OnLeftClick += (_, _) => CreateTemplate();
-			panel.Append(createButton);
-
-			UITextPanel<string> editButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.OpenPixelEditor"), 122f, 490f, 96f);
-			editButton.OnLeftClick += (_, _) => OpenPixelEditor();
-			panel.Append(editButton);
-
-			UITextPanel<string> openButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.OpenProjectFolder"), 226f, 490f, 96f);
-			openButton.OnLeftClick += (_, _) => OpenProjectFolder();
-			panel.Append(openButton);
-
-			UITextPanel<string> refreshButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.RefreshAndUse"), 330f, 490f, 96f);
-			refreshButton.OnLeftClick += (_, _) => RefreshAndUse();
-			panel.Append(refreshButton);
-
-			UITextPanel<string> exportButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.ExportPackage"), 434f, 490f, 96f);
-			exportButton.OnLeftClick += (_, _) => ExportPackage();
-			panel.Append(exportButton);
-
-			UITextPanel<string> deleteButton = CreateButton(Language.GetTextValue("Mods.customskin.UI.DeleteProject"), 538f, 490f, 96f);
-			deleteButton.BackgroundColor = new Color(120, 45, 45, 220);
-			deleteButton.OnLeftClick += (_, _) => DeleteProject();
-			panel.Append(deleteButton);
-
-			UITextPanel<string> backButton = CreateButton(Language.GetTextValue("UI.Back"), 642f, 490f, 96f);
-			backButton.OnLeftClick += (_, _) => IngameFancyUI.OpenUIState(new SkinManagerUI());
-			panel.Append(backButton);
-
-			statusText = new UIText(string.Empty, 0.65f)
-			{
-				Left = new StyleDimension(18f, 0f),
-				Top = new StyleDimension(532f, 0f),
-				Width = new StyleDimension(716f, 0f),
-				Height = new StyleDimension(58f, 0f),
-				IsWrapped = true,
-				TextOriginX = 0f
-			};
-			panel.Append(statusText);
+			InitializeBrowser(SkinBrowserPage.Projects);
+			AddHeaderAction("folder-plus", () => Text("NewProject"), CreateTemplate);
+			AddHeaderAction("trash", () => Text("OpenProjectTrash"), OpenProjectTrash);
 		}
 
 		public override void OnActivate()
 		{
-			SetStatus(Language.GetTextValue("Mods.customskin.UI.CreatorHint", Creator.ProjectsPath), Color.Silver);
-			RefreshProjects();
+			base.OnActivate();
+			RefreshProjects(lastSelectedDirectory);
 		}
 
 		public override void OnDeactivate()
 		{
+			lastSelectedDirectory = selectedProject?.DirectoryPath;
 			ModContent.GetInstance<SkinTextureSystem>().ClearCreatorPreview();
 			pendingDeleteProjectPath = null;
+			base.OnDeactivate();
 		}
 
 		private void RefreshProjects(string? preferredDirectory = null)
 		{
 			string? selectedPath = preferredDirectory ?? selectedProject?.DirectoryPath;
 			IReadOnlyList<SkinCreatorProject> projects = Creator.GetProjects();
-			selectedProject = projects.FirstOrDefault(project =>
-				string.Equals(project.DirectoryPath, selectedPath, StringComparison.OrdinalIgnoreCase)) ?? projects.FirstOrDefault();
+			selectedProject = projects.FirstOrDefault(project => SameDirectory(project.DirectoryPath, selectedPath))
+				?? projects.FirstOrDefault();
 
-			projectList.Clear();
+			ClearItems();
+			SetListHeading(Text("MyProjects"), projects.Count);
 			foreach (SkinCreatorProject project in projects)
-				projectList.Add(CreateProjectRow(project, selectedProject?.DirectoryPath == project.DirectoryPath));
+				ItemList.Add(CreateProjectRow(project));
 			if (projects.Count == 0)
 			{
-				projectList.Add(new UIText(Language.GetTextValue("Mods.customskin.UI.NoCreatorProjects"), 0.85f)
+				ItemList.Add(new UIText(Text("EmptyProjects"), 0.75f)
 				{
-					Width = new StyleDimension(380f, 0f),
+					Width = new Terraria.UI.StyleDimension(-12, 1),
+					PaddingTop = 4,
 					IsWrapped = true,
-					TextOriginX = 0f
+					TextOriginX = 0
 				});
 			}
-
 			RefreshDetailsAndPreview();
 		}
 
-		private UIElement CreateProjectRow(SkinCreatorProject project, bool selected)
+		private SkinBrowserRow CreateProjectRow(SkinCreatorProject project)
 		{
-			string state = project.IsValid
-				? Language.GetTextValue(project.LastImportedHash == null ? "Mods.customskin.UI.ProjectNotLoaded" : "Mods.customskin.UI.ProjectLoaded")
-				: Language.GetTextValue("Mods.customskin.UI.ProjectHasError");
-			UITextPanel<string> row = new($"{project.DisplayName}\n{project.FolderName} · {state}", 0.72f)
-			{
-				Width = new StyleDimension(-4f, 1f),
-				Height = new StyleDimension(52f, 0f),
-				BackgroundColor = selected ? new Color(55, 120, 90, 230) : new Color(55, 70, 120, 220),
-				TextColor = project.IsValid ? Color.White : Color.OrangeRed
-			};
-			// WithFadedMouseOver restores the default blue background on mouse-out.
-			// Do not attach it to the selected row or its green state only flashes
-			// for the duration of the click/hover.
-			if (!selected)
-				row.WithFadedMouseOver();
-			row.OnLeftClick += (_, _) =>
-			{
-				selectedProject = project;
-				pendingDeleteProjectPath = null;
-				RefreshProjects(project.DirectoryPath);
-				if (!project.IsValid)
-					SetProjectFailure(project.ErrorCode, project.ErrorMessage);
-			};
+			string state = ProjectState(project);
+			string subtitle = string.IsNullOrWhiteSpace(project.Author)
+				? state : project.Author + " · " + state;
+			SkinBrowserRow row = new(project.DisplayName, subtitle,
+				() => SameDirectory(selectedProject?.DirectoryPath, project.DirectoryPath),
+				() => SelectProject(project),
+				badge: IsSelectedForCharacter(project) ? Text("ProjectApplied") : null);
+			if (project.IsValid) row.SetProjectThumbnail(() => Creator.ReadPreviewPackage(project));
+
+			// Each operation captures its own project, not a mutable list selection.
+			// Keep all five actions visible; the shared row only reflows at narrow widths.
+			row.AddAction("edit", () => Text("EditProject"),
+				() => RunProjectAction(project, OpenPixelEditor), () => project.IsValid);
+			row.AddAction("use", () => Text("UseProject"),
+				() => RunProjectAction(project, RefreshAndUse), () => project.IsValid);
+			row.AddAction("export", () => Existing("ExportPackage"),
+				() => RunProjectAction(project, ExportPackage), () => project.IsValid);
+			row.AddAction("folder", () => Text("OpenProjectDirectory"),
+				() => RunProjectAction(project, OpenProjectFolder));
+			row.AddAction("trash", () => Existing("DeleteProject"),
+				() => RunProjectAction(project, DeleteProject, preserveDeleteConfirmation: true), danger: true);
 			return row;
+		}
+
+		private static bool SameDirectory(string? first, string? second)
+			=> string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+
+		private bool IsSelectedForCharacter(SkinCreatorProject project)
+			=> project.LastImportedHash != null && Repository.SelectedSkin?.Hash == project.LastImportedHash;
+
+		private string ProjectState(SkinCreatorProject project)
+			=> Text(!project.IsValid ? "ProjectNeedsRepair" :
+				project.LastImportedHash == null ? "ProjectDraft" : "ProjectReady");
+
+		private void SelectProject(SkinCreatorProject project)
+		{
+			pendingDeleteProjectPath = null;
+			selectedProject = project;
+			lastSelectedDirectory = project.DirectoryPath;
+			RefreshDetailsAndPreview();
+			if (!project.IsValid)
+				SetProjectFailure(project.ErrorCode, project.ErrorMessage);
+		}
+
+		private void RunProjectAction(SkinCreatorProject project, Action action, bool preserveDeleteConfirmation = false)
+		{
+			bool differentProject = !SameDirectory(selectedProject?.DirectoryPath, project.DirectoryPath);
+			if (differentProject || !preserveDeleteConfirmation)
+				pendingDeleteProjectPath = null;
+			selectedProject = project;
+			lastSelectedDirectory = project.DirectoryPath;
+			if (differentProject)
+				RefreshDetailsAndPreview();
+			action();
 		}
 
 		private void RefreshDetailsAndPreview()
 		{
-			previewHost.RemoveAllChildren();
+			PreviewHost.RemoveAllChildren();
 			if (selectedProject == null)
 			{
-				detailsText.SetText(Language.GetTextValue("Mods.customskin.UI.NoCreatorProjectSelected"));
+				ModContent.GetInstance<SkinTextureSystem>().ClearCreatorPreview();
+				SetPreviewText(Text("ProjectPreview"), Text("NoProject"), "", Text("EmptyProjects"));
 				return;
 			}
 
-			string loaded = selectedProject.LastImportedHash == null
-				? Language.GetTextValue("Mods.customskin.UI.ProjectNotLoaded")
-				: selectedProject.LastImportedHash[..Math.Min(8, selectedProject.LastImportedHash.Length)];
-			detailsText.SetText(Language.GetTextValue("Mods.customskin.UI.CreatorProjectDetails",
-				selectedProject.DisplayName,
-				selectedProject.FolderName,
-				loaded));
-
+			SetPreviewText(Text("ProjectPreview"), selectedProject.DisplayName,
+				string.IsNullOrWhiteSpace(selectedProject.Author) ? "" : Text("Author", selectedProject.Author),
+				ProjectState(selectedProject));
 			if (!selectedProject.IsValid || !Main.LocalPlayer.active)
+			{
+				ModContent.GetInstance<SkinTextureSystem>().ClearCreatorPreview();
 				return;
+			}
 
 			try
 			{
@@ -215,12 +153,7 @@ namespace customskin.Common.UI
 				previewSkinPlayer.IsManagerPreview = true;
 				previewSkinPlayer.IsCreatorPreview = true;
 				previewSkinPlayer.ManagerPreviewSkinHash = previewHash;
-				UICharacter preview = new(previewPlayer, animated: false, hasBackPanel: true, characterScale: 2.4f)
-				{
-					HAlign = 0.5f,
-					VAlign = 0.45f
-				};
-				previewHost.Append(preview);
+				SetPlayerPreview(PreviewHost, previewPlayer);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -235,7 +168,7 @@ namespace customskin.Common.UI
 				pendingDeleteProjectPath = null;
 				SkinCreatorProject project = Creator.CreateTemplate();
 				RefreshProjects(project.DirectoryPath);
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.TemplateCreated", project.DirectoryPath), Color.LightGreen);
+				SetStatus(Text("ProjectCreated", project.DisplayName), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -245,15 +178,13 @@ namespace customskin.Common.UI
 
 		private void DeleteProject()
 		{
-			if (!RequireSelection())
-				return;
-			if (!string.Equals(pendingDeleteProjectPath, selectedProject!.DirectoryPath, StringComparison.OrdinalIgnoreCase))
+			if (!RequireSelection()) return;
+			if (!SameDirectory(pendingDeleteProjectPath, selectedProject!.DirectoryPath))
 			{
 				pendingDeleteProjectPath = selectedProject.DirectoryPath;
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.ConfirmDeleteProject", selectedProject.DisplayName), Color.OrangeRed);
+				SetStatus(Existing("ConfirmDeleteProject", selectedProject.DisplayName), Color.OrangeRed);
 				return;
 			}
-
 			try
 			{
 				string name = selectedProject.DisplayName;
@@ -261,7 +192,7 @@ namespace customskin.Common.UI
 				selectedProject = null;
 				pendingDeleteProjectPath = null;
 				RefreshProjects();
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.ProjectDeleted", name, destination), Color.LightGreen);
+				SetStatus(Existing("ProjectDeleted", name, destination), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -271,12 +202,11 @@ namespace customskin.Common.UI
 
 		private void OpenProjectFolder()
 		{
-			if (!RequireSelection())
-				return;
+			if (!RequireSelection()) return;
 			try
 			{
 				Creator.OpenProjectDirectory(selectedProject!);
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.ProjectFolderOpened", selectedProject!.DirectoryPath), Color.LightGreen);
+				SetStatus(Existing("ProjectFolderOpened", selectedProject!.DirectoryPath), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -284,10 +214,23 @@ namespace customskin.Common.UI
 			}
 		}
 
+		private void OpenProjectTrash()
+		{
+			try
+			{
+				pendingDeleteProjectPath = null;
+				Creator.OpenTrashDirectory();
+				SetStatus(Text("ProjectTrashOpened", Creator.CreatorTrashPath), Color.LightGreen);
+			}
+			catch (Exception exception) when (exception is not OutOfMemoryException)
+			{
+				SetProjectFailure(exception is SkinPackageException package ? package.ErrorCode : "project.trash", exception.Message);
+			}
+		}
+
 		private void OpenPixelEditor()
 		{
-			if (!RequireSelection())
-				return;
+			if (!RequireSelection()) return;
 			try
 			{
 				SkinEditorDocument document = Creator.LoadEditorDocument(selectedProject!);
@@ -302,8 +245,7 @@ namespace customskin.Common.UI
 
 		private void RefreshAndUse()
 		{
-			if (!RequireSelection())
-				return;
+			if (!RequireSelection()) return;
 			try
 			{
 				SkinImportResult result = Creator.RefreshAndUse(selectedProject!);
@@ -313,7 +255,7 @@ namespace customskin.Common.UI
 					return;
 				}
 				RefreshProjects(selectedProject!.DirectoryPath);
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.ProjectRefreshed", result.Skin!.Manifest.Name), Color.LightGreen);
+				SetStatus(Existing("ProjectRefreshed", result.Skin!.Manifest.Name), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -323,13 +265,12 @@ namespace customskin.Common.UI
 
 		private void ExportPackage()
 		{
-			if (!RequireSelection())
-				return;
+			if (!RequireSelection()) return;
 			try
 			{
 				string output = Creator.ExportForSharing(selectedProject!);
 				Creator.OpenExportsDirectory();
-				SetStatus(Language.GetTextValue("Mods.customskin.UI.ProjectExported", output), Color.LightGreen);
+				SetStatus(Existing("ProjectExported", output), Color.LightGreen);
 			}
 			catch (Exception exception) when (exception is not OutOfMemoryException)
 			{
@@ -339,9 +280,8 @@ namespace customskin.Common.UI
 
 		private bool RequireSelection()
 		{
-			if (selectedProject != null)
-				return true;
-			SetStatus(Language.GetTextValue("Mods.customskin.UI.NoCreatorProjectSelected"), Color.Orange);
+			if (selectedProject != null) return true;
+			SetStatus(Existing("NoCreatorProjectSelected"), Color.Orange);
 			return false;
 		}
 
@@ -349,27 +289,8 @@ namespace customskin.Common.UI
 		{
 			string code = SkinImportErrorPresentation.SanitizeForDisplay(errorCode ?? "unknown", 80);
 			string detail = SkinErrorText.LocalizedDetail(errorCode, errorMessage);
-			string hint = Language.GetTextValue(SkinImportErrorPresentation.GetHintKey(errorCode));
-			SetStatus(Language.GetTextValue("Mods.customskin.UI.ProjectFailed", code, detail, hint), Color.OrangeRed);
-		}
-
-		private void SetStatus(string message, Color color)
-		{
-			statusText.SetText(message);
-			statusText.TextColor = color;
-		}
-
-		private static UITextPanel<string> CreateButton(string text, float left, float top, float width)
-		{
-			UITextPanel<string> button = new(text, 0.7f)
-			{
-				Left = new StyleDimension(left, 0f),
-				Top = new StyleDimension(top, 0f),
-				Width = new StyleDimension(width, 0f),
-				Height = new StyleDimension(38f, 0f)
-			};
-			button.WithFadedMouseOver();
-			return button;
+			string hint = Terraria.Localization.Language.GetTextValue(SkinImportErrorPresentation.GetHintKey(errorCode));
+			SetStatus(Existing("ProjectFailed", code, detail, hint), Color.OrangeRed);
 		}
 	}
 }

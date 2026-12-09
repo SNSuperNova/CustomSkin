@@ -29,6 +29,9 @@ const lucideIcons = {
   minimize: 'minus', maximize: 'maximize-2', 'circle-check': 'circle-check',
   undo: 'undo-2', redo: 'redo-2', image: 'image', opacity: 'blend', eye: 'eye', 'eye-off': 'eye-off',
   palette: 'palette',
+  library: 'book-open', projects: 'folder-pen', import: 'file-plus',
+  'folder-plus': 'folder-plus', trash: 'trash', info: 'info',
+  restore: 'undo-2', folder: 'folder-open', edit: 'pencil', use: 'shirt',
 };
 const partIcons = [
   ['head', 'head', false], ['torso', 'torso', false],

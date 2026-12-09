@@ -286,7 +286,7 @@ namespace customskin.Common.UI
 				PlayerInput.LockVanillaMouseScroll("CustomSkinEditorPreview");
 				int wheel = PlayerInput.ScrollWheelDeltaForUI;
 				if (wheel != 0 && !settings.PreviewMinimized)
-					settings.PreviewScale = Math.Clamp(settings.PreviewScale + Math.Sign(wheel) * 0.5f, 1, 6);
+					settings.AdjustPreviewScale(wheel);
 			}
 			if (appliedScale != settings.PreviewScale) RebuildCharacter();
 			Recalculate();
